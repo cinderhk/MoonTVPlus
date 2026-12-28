@@ -28,9 +28,9 @@ const playlist = '#EXTM3U\n#EXT-X-TARGETDURATION:8\n#EXTINF:8,\nfirst.ts\n#EXT-X
 
 function handler(fetch, safe = true) {
   return new Function(
-    'NextResponse', 'getConfig', 'validateProxyUrlServerSide', 'fetch', 'console',
+    'NextResponse', 'getConfig', 'validateProxyUrlServerSide', 'buildUpstreamMediaHeaders', 'fetch', 'console',
     `${source}\nreturn GET;`,
-  )(NextResponse, async () => ({}), async () => safe, fetch, quiet);
+  )(NextResponse, async () => ({}), async () => safe, () => ({}), fetch, quiet);
 }
 
 function request({ source = 'directplay', adblock = 'false' } = {}) {

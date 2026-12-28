@@ -15,11 +15,13 @@ const customJestConfig = {
   moduleDirectories: ['node_modules', '<rootDir>/'],
 
   testEnvironment: 'jest-environment-jsdom',
+  modulePathIgnorePatterns: ['<rootDir>/.next/'],
 
   /**
    * Absolute imports and Module Path Aliases
    */
   moduleNameMapper: {
+    '^cheerio/slim$': require.resolve('cheerio/slim'),
     '^@/(.*)$': '<rootDir>/src/$1',
     '^~/(.*)$': '<rootDir>/public/$1',
     '^.+\\.(svg)$': '<rootDir>/src/__mocks__/svg.tsx',

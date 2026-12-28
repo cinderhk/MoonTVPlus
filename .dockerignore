@@ -64,3 +64,4 @@ public/fallback-*.js.map
 
 # Screenshots used only by excluded documentation
 public/screenshot*.png
+mocks/

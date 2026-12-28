@@ -137,21 +137,17 @@ function isBangumiImageUrl(url: string): boolean {
     return (
       hostname === 'lain.bgm.tv' ||
       hostname === 'r.bgm.tv' ||
-      hostname === 'bangumi.lol' ||
+      hostname === 'bgm.lat' ||
       hostname.endsWith('.bgm.tv') ||
       hostname.endsWith('.bangumi.tv') ||
-      hostname.endsWith('.bangumi.lol')
+      hostname.endsWith('.bgm.lat')
     );
   } catch {
     return false;
   }
 }
 
-type AnimeImageSource =
-  | 'direct'
-  | 'server-proxy'
-  | 'custom-baseurl'
-  | 'sakura';
+type AnimeImageSource = 'direct' | 'server-proxy' | 'custom-baseurl' | 'sakura';
 
 const BANGUMI_IMAGE_FALLBACK_UNTIL_KEY = 'bangumiImageFallbackUntil';
 const BANGUMI_IMAGE_FALLBACK_SIGNATURE_KEY = 'bangumiImageFallbackSignature';
@@ -179,17 +175,20 @@ function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, '');
 }
 
-/** 官方域名 → 桜色镜像站（bgm.tv → bangumi.lol 等） */
+/** 官方域名 → 镜像站（bgm.tv → bgm.lat 等） */
 function rewriteBangumiUrlToSakura(url: string): string {
   try {
     const parsed = new URL(url);
     const hostname = parsed.hostname.toLowerCase();
     if (hostname === 'bgm.tv' || hostname === 'bangumi.tv') {
-      parsed.hostname = 'bangumi.lol';
+      parsed.hostname = 'bgm.lat';
     } else if (hostname.endsWith('.bgm.tv')) {
-      parsed.hostname = `${hostname.slice(0, -'.bgm.tv'.length)}.bangumi.lol`;
+      parsed.hostname = `${hostname.slice(0, -'.bgm.tv'.length)}.bgm.lat`;
     } else if (hostname.endsWith('.bangumi.tv')) {
-      parsed.hostname = `${hostname.slice(0, -'.bangumi.tv'.length)}.bangumi.lol`;
+      parsed.hostname = `${hostname.slice(
+        0,
+        -'.bangumi.tv'.length
+      )}.bgm.lat`;
     }
     return parsed.toString();
   } catch {
@@ -239,7 +238,15 @@ function getBangumiImageBaseUrl(): string {
     return '';
   }
 
-  return normalizeBaseUrl(localStorage.getItem('animeImageBaseUrl') || '');
+  const localBaseUrl = normalizeBaseUrl(
+    localStorage.getItem('animeImageBaseUrl') || ''
+  );
+  return (
+    localBaseUrl ||
+    normalizeBaseUrl(
+      (window as any).RUNTIME_CONFIG?.BANGUMI_CUSTOM_IMAGE_BASE_URL || ''
+    )
+  );
 }
 
 function getBangumiImageFallbackSignature(): string {
@@ -268,7 +275,7 @@ function getBangumiImageProbeOrigin(): string | null {
     case 'server-proxy':
       return null;
     case 'sakura':
-      return 'https://lain.bangumi.lol';
+      return 'https://lain.bgm.lat';
     case 'custom-baseurl': {
       const base = getBangumiImageBaseUrl();
       if (!base) return 'https://lain.bgm.tv';
@@ -588,9 +595,7 @@ export function processImageUrl(originalUrl: string): string {
           'http://image.tmdb.org',
         ]) {
           if (originalUrl.startsWith(officialBase)) {
-            return (
-              tmdbImageBaseUrl + originalUrl.slice(officialBase.length)
-            );
+            return tmdbImageBaseUrl + originalUrl.slice(officialBase.length);
           }
         }
       }
