@@ -35,7 +35,7 @@ function buildLoginResponse(authToken?: string | null) {
     body.token = authToken;
     const authInfo = parseAuthInfo(authToken);
     if (authInfo) {
-      const { password, ...rest } = authInfo;
+      const { password: _password, ...rest } = authInfo;
       body.auth = rest;
     }
   }
@@ -73,25 +73,18 @@ async function generateSignature(
 // 生成认证Cookie（带签名和 Refresh Token）
 async function generateAuthCookie(
   username?: string,
-  password?: string,
   role?: 'owner' | 'admin' | 'user',
-  includePassword = false,
   deviceInfo?: string
 ): Promise<string> {
   const now = Date.now();
   const authData: any = { role: role || 'user' };
-
-  // 只在需要时包含 password
-  if (includePassword && password) {
-    authData.password = password;
-  }
 
   if (username && process.env.PASSWORD) {
     authData.username = username;
     authData.timestamp = now; // Access Token 时间戳
 
     // 生成 Refresh Token（仅数据库模式）
-    if (!includePassword && STORAGE_TYPE !== 'localstorage') {
+    if (STORAGE_TYPE !== 'localstorage') {
       const tokenId = generateTokenId();
       const refreshToken = generateRefreshToken();
       const refreshExpires = now + TOKEN_CONFIG.REFRESH_TOKEN_AGE;
@@ -158,11 +151,6 @@ function getDeviceInfo(request: NextRequest): string {
     return 'MoonTVPlus APP';
   }
 
-  // 检查是否为 OrionTV
-  if (userAgent.toLowerCase().includes('oriontv')) {
-    return 'OrionTV';
-  }
-
   // 简单解析 User-Agent
   let browser = 'Unknown Browser';
   let os = 'Unknown OS';
@@ -197,6 +185,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!process.env.PASSWORD) {
+      return NextResponse.json({ error: '未配置管理员密码' }, { status: 503 });
+    }
+
     // 获取站点配置
     const adminConfig = await getConfig();
     const siteConfig = adminConfig.SiteConfig;
@@ -204,21 +196,6 @@ export async function POST(req: NextRequest) {
     // 本地 / localStorage 模式——仅校验固定密码
     if (STORAGE_TYPE === 'localstorage') {
       const envPassword = process.env.PASSWORD;
-
-      // 未配置 PASSWORD 时直接放行
-      if (!envPassword) {
-        const response = buildLoginResponse();
-
-        // 清除可能存在的认证cookie
-        response.cookies.set('auth', '', {
-          path: '/',
-          expires: new Date(0),
-          sameSite: 'lax',
-          httpOnly: false,
-        });
-
-        return response;
-      }
 
       const { password } = await req.json();
       if (typeof password !== 'string') {
@@ -240,11 +217,9 @@ export async function POST(req: NextRequest) {
       const deviceInfo = getDeviceInfo(req);
       const cookieValue = await generateAuthCookie(
         username,
-        password,
         'owner',
-        true,
         deviceInfo
-      ); // localstorage 模式包含 password
+      );
       const response = buildLoginResponse(cookieValue);
       const expires = new Date();
       expires.setDate(expires.getDate() + 60); // 60天过期（Refresh Token 有效期）
@@ -308,11 +283,9 @@ export async function POST(req: NextRequest) {
       const deviceInfo = getDeviceInfo(req);
       const cookieValue = await generateAuthCookie(
         username,
-        password,
         'owner',
-        false,
         deviceInfo
-      ); // 数据库模式不包含 password
+      );
       const response = buildLoginResponse(cookieValue);
       const expires = new Date();
       expires.setDate(expires.getDate() + 60); // 60天过期（Refresh Token 有效期）
@@ -351,7 +324,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '用户被封禁' }, { status: 401 });
     }
 
-    if (!pass) {
+    if (!pass || userRole !== 'admin') {
       recordLoginFailure(clientIp);
       return NextResponse.json(
         { error: '用户名或密码错误' },
@@ -365,23 +338,19 @@ export async function POST(req: NextRequest) {
     const deviceInfo = getDeviceInfo(req);
     const cookieValue = await generateAuthCookie(
       username,
-      password,
       userRole,
-      false,
       deviceInfo
-    ); // 数据库模式不包含 password
+    );
     const response = buildLoginResponse(cookieValue);
     const expires = new Date();
     expires.setDate(expires.getDate() + 60); // 60天过期（Refresh Token 有效期）
 
-  response.cookies.set('auth', cookieValue, {
-    path: '/',
-    expires,
-    sameSite: 'lax',
-    httpOnly: false, // 允许客户端访问
-  });
-
-    console.log(`Cookie已设置`);
+    response.cookies.set('auth', cookieValue, {
+      path: '/',
+      expires,
+      sameSite: 'lax',
+      httpOnly: false,
+    });
 
     return response;
   } catch (error) {

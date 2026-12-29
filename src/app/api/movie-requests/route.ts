@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getStorage } from '@/lib/db';
+import { isGuest } from '@/lib/guest';
 import { MovieRequest } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') as 'pending' | 'fulfilled' | null;
-    const detail = searchParams.get('detail') !== 'false';
+    const detail = !isGuest(authInfo.username) && searchParams.get('detail') !== 'false';
     const myRequests = searchParams.get('my') === 'true';
 
     const storage = getStorage();
@@ -29,7 +30,9 @@ export async function GET(request: NextRequest) {
         requestIds.map(id => storage.getMovieRequest(id))
       );
       const filtered = requests.filter(r => r !== null) as MovieRequest[];
-      return NextResponse.json({ requests: filtered });
+      return NextResponse.json({
+        requests: detail ? filtered : filtered.map(r => ({ ...r, requestedBy: [] })),
+      });
     }
 
     // 获取所有求片
@@ -150,7 +153,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         message: '已加入求片',
-        request: existing
+        request: isGuest(authInfo.username) ? { ...existing, requestedBy: [] } : existing,
       });
     }
 
@@ -202,7 +205,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       message: '求片成功',
-      request: newRequest
+      request: isGuest(authInfo.username) ? { ...newRequest, requestedBy: [] } : newRequest,
     });
   } catch (error) {
     console.error('创建求片失败:', error);

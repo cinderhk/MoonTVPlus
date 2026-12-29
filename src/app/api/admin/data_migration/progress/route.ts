@@ -2,14 +2,14 @@
 
 import { NextRequest } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getProgress } from '@/lib/data-migration-progress';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
   // 验证身份和权限
-  const authInfo = getAuthInfoFromCookie(req);
+  const authInfo = await getAdminSession(req);
   if (!authInfo || !authInfo.username) {
     return new Response('Unauthorized', { status: 401 });
   }

@@ -298,7 +298,6 @@ const createNextConfig = (phase) => {
       '!assets/jassub/**/*',
       '!libbitsub/**/*',
       '!music/effects/**/*',
-      '!tvbox/**/*',
       '!screenshot*.png',
       '!scripts/bangumi-proxy.worker.js',
     ],

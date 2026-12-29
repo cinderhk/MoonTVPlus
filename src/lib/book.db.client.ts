@@ -9,7 +9,11 @@ const MAX_BOOK_HISTORY = 100;
 const MAX_BOOK_HISTORY_THRESHOLD = MAX_BOOK_HISTORY + 10;
 
 function isRemoteStorage() {
-  return ((window as Window & { RUNTIME_CONFIG?: { STORAGE_TYPE?: string } }).RUNTIME_CONFIG?.STORAGE_TYPE || process.env.STORAGE_TYPE || 'localstorage') !== 'localstorage';
+  const config = (window as Window & {
+    RUNTIME_CONFIG?: { STORAGE_TYPE?: string; GUEST_MODE?: boolean };
+  }).RUNTIME_CONFIG;
+  return !config?.GUEST_MODE &&
+    (config?.STORAGE_TYPE || process.env.STORAGE_TYPE || 'localstorage') !== 'localstorage';
 }
 
 function trimRecords(records: Record<string, BookReadRecord>) {

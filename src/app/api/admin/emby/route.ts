@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig } from '@/lib/config';
 import { db } from '@/lib/db';
 import { EmbyClient } from '@/lib/emby.client';
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action, ServerURL, ApiKey, Username, Password, embyAuthorizationHeader } = body;
 
-    const authInfo = getAuthInfoFromCookie(request);
+    const authInfo = await getAdminSession(request);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

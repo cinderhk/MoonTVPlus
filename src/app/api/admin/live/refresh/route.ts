@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig } from '@/lib/config';
 import { db } from '@/lib/db';
 import { refreshLiveChannels } from '@/lib/live';
@@ -14,7 +14,7 @@ export const maxDuration = 240;
 export async function POST(request: NextRequest) {
   try {
     // 权限检查 - 使用v2用户系统
-    const authInfo = getAuthInfoFromCookie(request);
+    const authInfo = await getAdminSession(request);
     const username = authInfo?.username;
     const config = await getConfig();
     if (username !== process.env.USERNAME) {

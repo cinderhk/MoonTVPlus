@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isGuest } from '@/lib/guest';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { hasFeaturePermission } from '@/lib/permissions';
@@ -10,7 +11,7 @@ export async function getAuthorizedUsername(request: NextRequest): Promise<strin
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  if (authInfo.username !== process.env.USERNAME) {
+  if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
     const userInfoV2 = await db.getUserInfoV2(authInfo.username);
     if (!userInfoV2) {
       return NextResponse.json({ error: '用户不存在' }, { status: 401 });

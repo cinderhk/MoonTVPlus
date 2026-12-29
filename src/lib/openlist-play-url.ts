@@ -1,7 +1,7 @@
 /**
  * OpenList 代理播放 URL 构建工具
  * 路径格式：/api/openlist/proxy/{token}/{filename}?folder=xxx&fileName=xxx
- * - token：tvbox 订阅 token（用户/全局）；Web 端使用固定的 'proxy'，依赖登录 cookie 校验
+ * - token：Web 和 App 共用固定路径段 'proxy'
  * - filename：用于 Content-Disposition，统一使用 video.mp4
  */
 

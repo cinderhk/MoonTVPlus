@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import type { AdminConfig } from '@/lib/admin.types';
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig } from '@/lib/config';
 import { getStorage } from '@/lib/db';
 import { getTelegramConfig, sendTelegramMessage, setTelegramBotCommands, setTelegramWebhook, TelegramApiError } from '@/lib/telegram';
@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 
 
 async function assertAdmin(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo?.username) return { error: 'Unauthorized', status: 401 } as const;
 
   const storage = getStorage();
@@ -30,9 +30,9 @@ function maskTelegramConfig(config: AdminConfig['TelegramConfig']) {
     webhookSecret: config?.webhookSecret ? '******' : '',
     apiProxy: config?.apiProxy || '',
     apiBaseUrl: config?.apiBaseUrl || '',
-    loginEnabled: config?.loginEnabled !== false,
+    loginEnabled: false,
     bindingEnabled: config?.bindingEnabled !== false,
-    registrationEnabled: config?.registrationEnabled === true,
+    registrationEnabled: false,
     notificationsEnabled: config?.notificationsEnabled !== false,
     defaultNotifications: config?.defaultNotifications !== false,
   };

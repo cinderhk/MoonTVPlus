@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig } from '@/lib/config';
 import { API_CONFIG } from '@/lib/config';
 import { parseJsonLosslessIntegers } from '@/lib/json';
@@ -10,7 +10,7 @@ import { parseJsonLosslessIntegers } from '@/lib/json';
 export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo || !authInfo.username) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

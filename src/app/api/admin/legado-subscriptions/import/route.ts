@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig, setCachedConfig } from '@/lib/config';
 import { db } from '@/lib/db';
 import { legadoSubscriptionStore } from '@/lib/legado/subscription-store';
@@ -8,7 +8,7 @@ import { legadoSubscriptionStore } from '@/lib/legado/subscription-store';
 export const runtime = 'nodejs';
 
 async function ensureAdmin(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo?.username) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   if (authInfo.username !== process.env.USERNAME) {
     const userInfo = await db.getUserInfoV2(authInfo.username);

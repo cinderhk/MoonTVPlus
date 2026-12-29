@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig } from '@/lib/config';
 import { db } from '@/lib/db';
 
@@ -21,7 +21,7 @@ function isDownloadTool(tool: unknown): tool is DownloadTool {
 export async function PUT(req: NextRequest) {
   try {
     // 权限检查
-    const authInfo = getAuthInfoFromCookie(req);
+    const authInfo = await getAdminSession(req);
     if (!authInfo || (authInfo.role !== 'admin' && authInfo.role !== 'owner')) {
       return NextResponse.json({ error: '无权限访问' }, { status: 403 });
     }

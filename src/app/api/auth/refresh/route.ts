@@ -1,7 +1,8 @@
 /* eslint-disable no-console */
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie, parseAuthInfo } from '@/lib/auth';
+import { verifyAdminSession } from '@/lib/admin-session';
+import { parseAuthInfo } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { refreshAccessToken } from '@/lib/middleware-auth';
 import { TOKEN_CONFIG } from '@/lib/refresh-token';
@@ -32,17 +33,13 @@ function buildRefreshResponse(authToken?: string | null) {
 }
 
 export async function POST(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await verifyAdminSession(request, true);
 
   if (!authInfo) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   if (STORAGE_TYPE === 'localstorage') {
-    if (!authInfo.password || authInfo.password !== process.env.PASSWORD) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const authCookie = request.cookies.get('auth');
     if (!authCookie?.value) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

@@ -4,13 +4,8 @@ import type { NextRequest } from 'next/server';
 import { safeFetch } from './safe-http';
 
 import type { AdminConfig } from './admin.types';
-import {
-  generateAuthCookieValue,
-  getDeviceInfoFromUserAgent,
-} from './auth-cookie';
 import { getConfig } from './config';
 import { db, getStorage } from './db';
-import { lockManager } from './lock';
 import type { IStorage, Notification } from './types';
 import { normalizeApiBaseUrl } from './url';
 import { getNotificationClickUrl } from './web-push';
@@ -57,20 +52,6 @@ export interface TelegramBinding {
   updatedAt: number;
 }
 
-type TelegramLoginStatus = 'pending' | 'awaiting_confirm' | 'confirmed' | 'denied' | 'expired' | 'used';
-
-interface TelegramLoginSession {
-  token: string;
-  status: TelegramLoginStatus;
-  createdAt: number;
-  expiresAt: number;
-  username?: string;
-  telegramUserId?: string;
-  authToken?: string;
-  /** 发起登录的浏览器 User-Agent，用于设备管理展示 */
-  userAgent?: string;
-}
-
 interface TelegramBindSession {
   code: string;
   username: string;
@@ -79,14 +60,7 @@ interface TelegramBindSession {
   used?: boolean;
 }
 
-const LOGIN_TTL_MS = 5 * 60 * 1000;
 const BIND_TTL_MS = 10 * 60 * 1000;
-
-function randomToken(bytes = 24): string {
-  const array = new Uint8Array(bytes);
-  crypto.getRandomValues(array);
-  return Buffer.from(array).toString('base64url');
-}
 
 function randomBindCode(): string {
   const array = new Uint8Array(4);
@@ -112,9 +86,9 @@ function readEnvTelegramConfig(): TelegramConfig {
     webhookSecret,
     apiProxy: process.env.TELEGRAM_API_PROXY || '',
     apiBaseUrl: process.env.TELEGRAM_API_BASE_URL || '',
-    loginEnabled: process.env.TELEGRAM_LOGIN_ENABLED !== 'false',
+    loginEnabled: false,
     bindingEnabled: process.env.TELEGRAM_BINDING_ENABLED !== 'false',
-    registrationEnabled: process.env.TELEGRAM_REGISTRATION_ENABLED === 'true',
+    registrationEnabled: false,
     notificationsEnabled: process.env.TELEGRAM_NOTIFICATIONS_ENABLED !== 'false',
     defaultNotifications: process.env.TELEGRAM_DEFAULT_NOTIFICATIONS !== 'false',
   };
@@ -131,9 +105,9 @@ function mergeAdminTelegramConfig(base: TelegramConfig, admin?: AdminConfig | nu
     webhookSecret: cfg.webhookSecret || base.webhookSecret,
     apiProxy: cfg.apiProxy || base.apiProxy,
     apiBaseUrl: cfg.apiBaseUrl || base.apiBaseUrl,
-    loginEnabled: cfg.loginEnabled ?? base.loginEnabled,
+    loginEnabled: false,
     bindingEnabled: cfg.bindingEnabled ?? base.bindingEnabled,
-    registrationEnabled: cfg.registrationEnabled ?? base.registrationEnabled,
+    registrationEnabled: false,
     notificationsEnabled: cfg.notificationsEnabled ?? base.notificationsEnabled,
     defaultNotifications: cfg.defaultNotifications ?? base.defaultNotifications,
   };
@@ -148,25 +122,6 @@ export async function getTelegramConfig(storage?: IStorage): Promise<TelegramCon
   } catch {
     return base;
   }
-}
-
-function loginSessionKey(token: string) {
-  return `telegram:login:${token}`;
-}
-
-async function readJson<T>(key: string): Promise<T | null> {
-  const raw = await db.getGlobalValue(key);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    await db.deleteGlobalValue(key);
-    return null;
-  }
-}
-
-async function writeJson(key: string, value: unknown) {
-  await db.setGlobalValue(key, JSON.stringify(value));
 }
 
 export async function getTelegramBinding(username: string): Promise<TelegramBinding | null> {
@@ -238,187 +193,6 @@ export async function unbindTelegramUser(telegramUserId: string): Promise<boolea
 
   await db.deleteTelegramBindingByTelegramUserId(telegramUserId);
   return true;
-}
-
-export async function registerTelegramUser(input: {
-  username: string;
-  password: string;
-  telegramUserId: string;
-  chatId: string;
-  telegramUsername?: string;
-  firstName?: string;
-  lastName?: string;
-}): Promise<TelegramBinding> {
-  const config = await getTelegramConfig();
-  if (!config.registrationEnabled) {
-    throw new Error('Telegram 注册未开启，请联系管理员在后台开启。');
-  }
-
-  const storageType =
-    (process.env.NEXT_PUBLIC_STORAGE_TYPE as
-      | 'localstorage'
-      | 'redis'
-      | 'upstash'
-      | 'kvrocks'
-      | undefined) || 'localstorage';
-  if (storageType === 'localstorage') {
-    throw new Error('localStorage 模式不支持注册功能');
-  }
-
-  const username = input.username.trim();
-  const password = input.password;
-
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-    throw new Error('用户名只能包含字母、数字、下划线，长度3-20位');
-  }
-  if (password.length < 6) {
-    throw new Error('密码长度至少为6位');
-  }
-  if (username === process.env.USERNAME) {
-    throw new Error('该用户名不可用');
-  }
-
-  const existingBinding = await getTelegramBindingByTelegramUser(input.telegramUserId);
-  if (existingBinding) {
-    throw new Error(`当前 Telegram 已绑定账号：${existingBinding.username}`);
-  }
-
-  let releaseLock: (() => void) | null = null;
-  try {
-    releaseLock = await lockManager.acquire(`register:${username}`);
-  } catch {
-    throw new Error('服务器繁忙，请稍后重试');
-  }
-
-  try {
-    const userExists = await db.checkUserExistV2(username);
-    if (userExists) {
-      throw new Error('用户名已存在');
-    }
-
-    const siteConfig = (await getConfig()).SiteConfig;
-    const defaultTags =
-      siteConfig.DefaultUserTags && siteConfig.DefaultUserTags.length > 0
-        ? siteConfig.DefaultUserTags
-        : undefined;
-
-    await db.createUserV2(username, password, 'user', defaultTags);
-
-    const binding: TelegramBinding = {
-      username,
-      telegramUserId: input.telegramUserId,
-      chatId: input.chatId,
-      telegramUsername: input.telegramUsername,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      notificationsEnabled: config.defaultNotifications,
-      boundAt: now(),
-      updatedAt: now(),
-    };
-
-    await db.upsertTelegramBinding(binding);
-    return binding;
-  } finally {
-    releaseLock?.();
-  }
-}
-
-export async function createTelegramLoginSession(
-  userAgent?: string
-): Promise<TelegramLoginSession> {
-  const session: TelegramLoginSession = {
-    token: randomToken(),
-    status: 'pending',
-    createdAt: now(),
-    expiresAt: now() + LOGIN_TTL_MS,
-    userAgent: userAgent || undefined,
-  };
-  await writeJson(loginSessionKey(session.token), session);
-  return session;
-}
-
-export async function getTelegramLoginSession(token?: string | null): Promise<TelegramLoginSession | null> {
-  if (!token) return null;
-  const session = await readJson<TelegramLoginSession>(loginSessionKey(token));
-  if (!session) return null;
-
-  if (session.expiresAt <= now() && session.status !== 'confirmed' && session.status !== 'used') {
-    session.status = 'expired';
-    await writeJson(loginSessionKey(token), session);
-  }
-
-  return session;
-}
-
-async function getUserRole(username: string): Promise<'owner' | 'admin' | 'user'> {
-  if (username === process.env.USERNAME) return 'owner';
-  const userInfo = await db.getUserInfoV2(username);
-  return userInfo?.role || 'user';
-}
-
-export async function requestTelegramLoginConfirm(token: string, telegramUserId: string): Promise<TelegramLoginSession> {
-  const session = await getTelegramLoginSession(token);
-  if (!session || session.expiresAt <= now()) throw new Error('登录请求无效或已过期');
-
-  const binding = await getTelegramBindingByTelegramUser(telegramUserId);
-  if (!binding) throw new Error('当前 Telegram 账号尚未绑定站内账号');
-
-  const siteName = (await getConfig()).SiteConfig.SiteName || 'MoonTVPlus';
-
-  session.status = 'awaiting_confirm';
-  session.telegramUserId = telegramUserId;
-  session.username = binding.username;
-  await writeJson(loginSessionKey(token), session);
-
-  await sendTelegramMessage(binding.chatId, `确认登录 ${siteName} 账号：${binding.username}`, {
-    inline_keyboard: [[
-      { text: '确认登录', callback_data: `tg_login_confirm:${token}` },
-      { text: '拒绝', callback_data: `tg_login_deny:${token}` },
-    ]],
-  });
-
-  return session;
-}
-
-export async function confirmTelegramLogin(token: string, telegramUserId: string): Promise<TelegramLoginSession> {
-  const session = await getTelegramLoginSession(token);
-  if (!session || session.expiresAt <= now()) throw new Error('登录请求无效或已过期');
-  if (session.telegramUserId && session.telegramUserId !== telegramUserId) throw new Error('登录请求与 Telegram 账号不匹配');
-
-  const binding = await getTelegramBindingByTelegramUser(telegramUserId);
-  if (!binding) throw new Error('当前 Telegram 账号尚未绑定站内账号');
-
-  const role = await getUserRole(binding.username);
-  const deviceInfo = getDeviceInfoFromUserAgent(session.userAgent || '');
-  const authToken = await generateAuthCookieValue({
-    username: binding.username,
-    role,
-    includePassword: false,
-    deviceInfo,
-  });
-
-  session.status = 'confirmed';
-  session.username = binding.username;
-  session.telegramUserId = telegramUserId;
-  session.authToken = authToken;
-  await writeJson(loginSessionKey(token), session);
-  return session;
-}
-
-export async function denyTelegramLogin(token: string, telegramUserId: string): Promise<void> {
-  const session = await getTelegramLoginSession(token);
-  if (!session) return;
-  if (session.telegramUserId && session.telegramUserId !== telegramUserId) return;
-  session.status = 'denied';
-  await writeJson(loginSessionKey(token), session);
-}
-
-export async function consumeConfirmedTelegramLogin(token: string): Promise<TelegramLoginSession | null> {
-  const session = await getTelegramLoginSession(token);
-  if (!session || session.status !== 'confirmed' || !session.authToken) return session;
-  session.status = 'used';
-  await writeJson(loginSessionKey(token), session);
-  return session;
 }
 
 function isCloudflareEnvironment(): boolean {
@@ -506,7 +280,6 @@ export async function setTelegramBotCommands(
     { command: 'bind', description: '绑定账号' },
     { command: 'status', description: '查看绑定状态' },
     { command: 'help', description: '显示帮助' },
-    { command: 'register', description: '注册并绑定账号' },
   ];
 
   const response = await fetchTelegramApi(
@@ -550,18 +323,6 @@ export async function sendTelegramMessage(
   }
 }
 
-async function answerCallbackQuery(callbackQueryId: string, text: string) {
-  const config = await getTelegramConfig();
-  if (!config.enabled || !config.botToken) return;
-
-  await fetchTelegramApi(
-    'answerCallbackQuery',
-    config.botToken,
-    { callback_query_id: callbackQueryId, text },
-    config
-  ).catch(() => undefined);
-}
-
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -602,15 +363,13 @@ export function getTelegramDeepLink(botUsername: string, payload: string) {
 
 export function getTelegramConfigProblems(
   config: TelegramConfig,
-  feature?: 'login' | 'binding' | 'registration' | 'notifications'
+  feature?: 'binding' | 'notifications'
 ): string[] {
   const problems: string[] = [];
   if (!config.enabled) problems.push('总开关未开启');
   if (!config.botToken) problems.push('Bot Token 为空');
-  if ((feature === 'login' || feature === 'binding') && !config.botUsername) problems.push('Bot 用户名为空');
-  if (feature === 'login' && !config.loginEnabled) problems.push('Telegram 登录开关未开启');
+  if (feature === 'binding' && !config.botUsername) problems.push('Bot 用户名为空');
   if (feature === 'binding' && !config.bindingEnabled) problems.push('Telegram 绑定开关未开启');
-  if (feature === 'registration' && !config.registrationEnabled) problems.push('Telegram 注册开关未开启');
   if (feature === 'notifications' && !config.notificationsEnabled) problems.push('Telegram 通知开关未开启');
   return problems;
 }
@@ -634,7 +393,6 @@ async function buildTelegramHelpText(config: TelegramConfig) {
     `${siteName} Telegram Bot 已连接。`,
     '',
     '可用命令：',
-    config.registrationEnabled ? '/register 用户名 密码 - 注册并绑定账号' : '',
     '/bind 绑定码 - 绑定账号',
     '/status - 查看状态',
     '/help - 显示帮助',
@@ -655,43 +413,13 @@ export async function handleTelegramWebhookUpdate(update: any): Promise<void> {
       return;
     }
 
-    const startLoginMatch = parsed.text.match(/^\/start\s+login_(.+)$/i);
-    if (startLoginMatch) {
-      try {
-        await requestTelegramLoginConfirm(startLoginMatch[1], parsed.telegramUserId);
-      } catch (error) {
-        await sendTelegramMessage(parsed.chatId, error instanceof Error ? error.message : 'Telegram 登录失败');
-      }
-      return;
-    }
-
     const bindMatch = parsed.text.match(/^\/(?:bind|start)\s+(?:bind_)?(\d{6})$/i);
     if (bindMatch) {
       try {
         const binding = await bindTelegramUser({ ...parsed, code: bindMatch[1] });
-        await sendTelegramMessage(parsed.chatId, `绑定成功：${binding.username}\n后续可使用 Telegram 登录和接收通知。`);
+        await sendTelegramMessage(parsed.chatId, `绑定成功：${binding.username}\n后续可使用 Telegram 接收通知。`);
       } catch (error) {
         await sendTelegramMessage(parsed.chatId, error instanceof Error ? error.message : '绑定失败');
-      }
-      return;
-    }
-
-    if (/^\/register$/i.test(parsed.text)) {
-      await sendTelegramMessage(parsed.chatId, '请发送：\n/register 用户名 密码\n\n用户名只能包含字母、数字、下划线，长度3-20位；密码至少6位。');
-      return;
-    }
-
-    const registerMatch = parsed.text.match(/^\/register\s+(\S+)\s+(\S+)$/i);
-    if (registerMatch) {
-      try {
-        const binding = await registerTelegramUser({
-          ...parsed,
-          username: registerMatch[1],
-          password: registerMatch[2],
-        });
-        await sendTelegramMessage(parsed.chatId, `注册成功：${binding.username}\n当前 Telegram 已自动绑定该账号。`);
-      } catch (error) {
-        await sendTelegramMessage(parsed.chatId, error instanceof Error ? error.message : '注册失败');
       }
       return;
     }
@@ -711,28 +439,6 @@ export async function handleTelegramWebhookUpdate(update: any): Promise<void> {
     return;
   }
 
-  const callback = update.callback_query;
-  if (callback?.data && callback.from?.id && callback.id) {
-    const telegramUserId = String(callback.from.id);
-    const data = String(callback.data);
-    const confirmMatch = data.match(/^tg_login_confirm:(.+)$/);
-    const denyMatch = data.match(/^tg_login_deny:(.+)$/);
-    
-    if (confirmMatch) {
-      try {
-        await confirmTelegramLogin(confirmMatch[1], telegramUserId);
-        await answerCallbackQuery(callback.id, '已确认登录');
-      } catch (error) {
-        await answerCallbackQuery(callback.id, error instanceof Error ? error.message : '确认失败');
-      }
-      return;
-    }
-
-    if (denyMatch) {
-      await denyTelegramLogin(denyMatch[1], telegramUserId);
-      await answerCallbackQuery(callback.id, '已拒绝登录');
-    }
-  }
 }
 
 export async function validateTelegramWebhookRequest(request: NextRequest, secretParam: string) {

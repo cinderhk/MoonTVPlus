@@ -2,8 +2,7 @@
 
 'use client';
 
-import { AlertCircle, CheckCircle, Eye, EyeOff, Send, User, Lock } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertCircle, CheckCircle, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 
 import { CURRENT_VERSION } from '@/lib/version';
@@ -67,60 +66,19 @@ function VersionDisplay() {
   );
 }
 
-// 根据按钮文本识别OIDC提供商并返回对应的图标
-function getOIDCProviderIcon(buttonText: string) {
-  const text = buttonText.toLowerCase();
-
-  const providers = [
-    { keywords: ['linuxdo'], icon: '/icons/linuxdo.png', alt: 'LinuxDo' },
-    { keywords: ['github'], icon: '/icons/github.png', alt: 'GitHub' },
-    { keywords: ['google'], icon: '/icons/google.png', alt: 'Google' },
-    { keywords: ['microsoft', 'azure', 'entra'], icon: '/icons/microsoft.png', alt: 'Microsoft' },
-    { keywords: ['gitlab'], icon: '/icons/gitlab.png', alt: 'GitLab' },
-  ];
-
-  for (const provider of providers) {
-    if (provider.keywords.some(keyword => text.includes(keyword))) {
-      return <img src={provider.icon} alt={provider.alt} className='w-5 h-5 mr-2' />;
-    }
-  }
-
-  // 默认图标
-  return (
-    <svg className='w-5 h-5 mr-2' fill='currentColor' viewBox='0 0 20 20'>
-      <path fillRule='evenodd' d='M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z' clipRule='evenodd' />
-    </svg>
-  );
-}
-
 function LoginPageClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [shouldAskUsername, setShouldAskUsername] = useState(false);
-  const [rememberPassword, setRememberPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileLoaded, setTurnstileLoaded] = useState(false);
   const [siteConfig, setSiteConfig] = useState<any>(null);
   const [turnstileWidgetId, setTurnstileWidgetId] = useState<string | null>(null);
   const [backgroundImage, setBackgroundImage] = useState<string>('');
-  const [telegramLoginEnabled, setTelegramLoginEnabled] = useState(false);
-  const [telegramLoginLoading, setTelegramLoginLoading] = useState(false);
-  const [telegramLoginHint, setTelegramLoginHint] = useState<string | null>(null);
-
   const { siteName } = useSite();
-
-  // 处理URL中的error参数
-  useEffect(() => {
-    const errorParam = searchParams.get('error');
-    if (errorParam) {
-      setError(decodeURIComponent(errorParam));
-    }
-  }, [searchParams]);
 
   // 在客户端挂载后设置配置
   useEffect(() => {
@@ -149,29 +107,7 @@ function LoginPageClient() {
       setSiteConfig({
         LoginRequireTurnstile: runtimeConfig?.LOGIN_REQUIRE_TURNSTILE || false,
         TurnstileSiteKey: runtimeConfig?.TURNSTILE_SITE_KEY || '',
-        EnableRegistration: runtimeConfig?.ENABLE_REGISTRATION || false,
-        EnableOIDCLogin: runtimeConfig?.ENABLE_OIDC_LOGIN || false,
-        OIDCButtonText: runtimeConfig?.OIDC_BUTTON_TEXT || '',
       });
-      setTelegramLoginEnabled(Boolean(runtimeConfig?.ENABLE_TELEGRAM_LOGIN));
-
-      // 从localStorage读取记住的密码信息
-      const rememberedCredentials = localStorage.getItem('rememberedCredentials');
-      if (rememberedCredentials) {
-        try {
-          const credentials = JSON.parse(rememberedCredentials);
-          if (credentials.password) {
-            setPassword(credentials.password);
-          }
-          if (credentials.username && shouldAsk) {
-            setUsername(credentials.username);
-          }
-          setRememberPassword(true);
-        } catch (error) {
-          // 清除无效的数据
-          localStorage.removeItem('rememberedCredentials');
-        }
-      }
     }
   }, []);
 
@@ -238,21 +174,7 @@ function LoginPageClient() {
       });
 
       if (res.ok) {
-        // 处理记住密码逻辑
-        if (rememberPassword) {
-          const credentials: any = { password };
-          // 如果需要用户名且有用户名，就保存用户名
-          if (shouldAskUsername && username) {
-            credentials.username = username;
-          }
-          localStorage.setItem('rememberedCredentials', JSON.stringify(credentials));
-        } else {
-          // 如果不记住密码，清除已存储的信息
-          localStorage.removeItem('rememberedCredentials');
-        }
-
-        const redirect = searchParams.get('redirect') || '/';
-        window.location.replace(redirect);
+        window.location.replace('/admin');
       } else {
         // 登录失败，重置Turnstile
         if (siteConfig?.LoginRequireTurnstile && turnstileWidgetId !== null && (window as any).turnstile) {
@@ -279,63 +201,6 @@ function LoginPageClient() {
     }
   };
 
-  const handleTelegramLogin = async () => {
-    setError(null);
-    setTelegramLoginHint(null);
-
-    try {
-      setTelegramLoginLoading(true);
-      const createRes = await fetch('/api/telegram/login/create', { method: 'POST' });
-      const createData = await createRes.json().catch(() => ({}));
-      if (!createRes.ok) {
-        const configDetail = createData.config
-          ? `（enabled=${String(createData.config.enabled)}, loginEnabled=${String(createData.config.loginEnabled)}, hasBotToken=${String(createData.config.hasBotToken)}, hasBotUsername=${String(createData.config.hasBotUsername)}, botUsername=${createData.config.botUsername || '-'}）`
-          : `（HTTP ${createRes.status}）`;
-        setError(`${createData.error || 'Telegram 登录接口不可用'}${configDetail}`);
-        return;
-      }
-
-      setTelegramLoginHint('请在 Telegram 中确认登录');
-      window.open(createData.deepLink, '_blank', 'noopener,noreferrer');
-
-      const startedAt = Date.now();
-      const timer = window.setInterval(async () => {
-        if (Date.now() - startedAt > 5 * 60 * 1000) {
-          window.clearInterval(timer);
-          setTelegramLoginLoading(false);
-          setTelegramLoginHint(null);
-          setError('Telegram 登录已超时，请重试');
-          return;
-        }
-
-        const statusRes = await fetch(`/api/telegram/login/status?token=${encodeURIComponent(createData.token)}`);
-        const statusData = await statusRes.json().catch(() => ({}));
-        if (statusData.status === 'confirmed') {
-          window.clearInterval(timer);
-          const redirect = searchParams.get('redirect') || '/';
-          window.location.replace(redirect);
-        } else if (statusData.status === 'denied') {
-          window.clearInterval(timer);
-          setTelegramLoginLoading(false);
-          setTelegramLoginHint(null);
-          setError('已拒绝 Telegram 登录');
-        } else if (statusData.status === 'expired') {
-          window.clearInterval(timer);
-          setTelegramLoginLoading(false);
-          setTelegramLoginHint(null);
-          setError('Telegram 登录已过期');
-        }
-      }, 2000);
-    } catch (error) {
-      setError('Telegram 登录请求失败，请稍后重试');
-      setTelegramLoginLoading(false);
-      setTelegramLoginHint(null);
-    }
-  };
-
-
-
-
   return (
     <div
       className='relative min-h-screen flex items-center justify-center px-4 overflow-hidden'
@@ -351,7 +216,7 @@ function LoginPageClient() {
       </div>
       <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 shadow-2xl p-10 dark:border dark:border-zinc-800'>
         <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
-          {siteName}
+          {siteName} 管理员登录
         </h1>
         <form onSubmit={handleSubmit} className='space-y-8'>
           {shouldAskUsername && (
@@ -416,23 +281,6 @@ function LoginPageClient() {
             <p className='text-sm text-red-600 dark:text-red-400'>{error}</p>
           )}
 
-          {/* 记住密码复选框 */}
-          <div className='flex items-center'>
-            <input
-              id='remember-password'
-              type='checkbox'
-              className='h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500 dark:border-gray-600 dark:bg-gray-700'
-              checked={rememberPassword}
-              onChange={(e) => setRememberPassword(e.target.checked)}
-            />
-            <label
-              htmlFor='remember-password'
-              className='ml-2 block text-sm text-gray-700 dark:text-gray-300'
-            >
-              记住密码
-            </label>
-          </div>
-
           {/* 登录按钮 */}
           <button
             type='submit'
@@ -442,70 +290,13 @@ function LoginPageClient() {
             }
             className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
           >
-            {loading ? '登录中...' : '登录'}
+            {loading ? '登录中...' : '管理员登录'}
           </button>
 
-          {/* 注册按钮 */}
-          {siteConfig?.EnableRegistration && shouldAskUsername && (
-            <div className='text-center'>
-              <button
-                type='button'
-                onClick={() => router.push('/register')}
-                className='text-sm text-green-600 dark:text-green-400 hover:text-green-700 dark:hover:text-green-300 transition-colors'
-              >
-                还没有账号？立即注册
-              </button>
-            </div>
-          )}
         </form>
 
-        {/* 第三方登录区域 */}
-        {shouldAskUsername && (telegramLoginEnabled || siteConfig?.EnableOIDCLogin) && (
-          <div className='mt-6'>
-            <div className='relative'>
-              <div className='absolute inset-0 flex items-center'>
-                <div className='w-full border-t border-gray-300 dark:border-gray-600'></div>
-              </div>
-              <div className='relative flex justify-center text-sm'>
-                <span className='px-2 text-gray-500 dark:text-gray-400'>
-                  或
-                </span>
-              </div>
-            </div>
-            <div className='mt-4 space-y-3'>
-              {/* Telegram登录按钮 */}
-              {telegramLoginEnabled && (
-                <button
-                  type='button'
-                  disabled={telegramLoginLoading}
-                  onClick={handleTelegramLogin}
-                  className='w-full inline-flex justify-center items-center rounded-lg border-2 border-sky-300 dark:border-sky-700 bg-white/60 dark:bg-zinc-800/60 py-3 text-base font-semibold text-sky-700 dark:text-sky-300 shadow-sm transition-all duration-200 hover:bg-sky-50 dark:hover:bg-sky-900/30 disabled:cursor-not-allowed disabled:opacity-60'
-                >
-                  <Send className='w-5 h-5 mr-2' />
-                  {telegramLoginLoading ? '等待 Telegram 确认...' : '使用 Telegram 登录'}
-                </button>
-              )}
-              {telegramLoginHint && (
-                <p className='text-center text-xs text-gray-500 dark:text-gray-400'>
-                  {telegramLoginHint}
-                </p>
-              )}
-              {/* OIDC登录按钮 */}
-              {siteConfig?.EnableOIDCLogin && (
-                <button
-                  type='button'
-                  onClick={() => window.location.href = '/api/auth/oidc/login'}
-                  className='w-full inline-flex justify-center items-center rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white/60 dark:bg-zinc-800/60 py-3 text-base font-semibold text-gray-700 dark:text-gray-200 shadow-sm transition-all duration-200 hover:bg-gray-50 dark:hover:bg-zinc-700/60'
-                >
-                  {getOIDCProviderIcon(siteConfig?.OIDCButtonText || '')}
-                  {siteConfig?.OIDCButtonText || '使用OIDC登录'}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <a href='/' className='mt-5 block text-center text-sm text-green-600'>返回首页</a>
       </div>
-
       {/* 版本信息显示 */}
       <VersionDisplay />
     </div>

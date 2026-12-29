@@ -14,14 +14,13 @@
  * 如后续需要在客户端读取收藏等其它数据，可按同样方式在此文件中补充实现。
  */
 
-import { getAuthInfoFromBrowserCookie, clearAuthCookie } from './auth';
+import { getAuthInfoFromBrowserCookie } from './auth';
 import { normalizeEpisodeFilterConfig } from './episode-filter';
 import { MangaReadRecord, MangaShelfItem } from './manga.types';
 import {
   filterRecordsBySpecialSourceContext,
   isSpecialSourceContext,
 } from './special-source.client';
-import { isLoginPathname, resolveLoginPath } from './tv-mode';
 import { DanmakuFilterConfig, EpisodeFilterConfig, SkipConfig } from './types';
 
 // 全局错误触发函数
@@ -142,6 +141,9 @@ const CACHE_EXPIRE_TIME = 60 * 60 * 1000; // 一小时缓存过期
 
 // ---- 环境变量 ----
 const STORAGE_TYPE = (() => {
+  if (typeof window !== 'undefined' && (window as any).RUNTIME_CONFIG?.GUEST_MODE) {
+    return 'localstorage';
+  }
   const raw =
     (typeof window !== 'undefined' &&
       (window as any).RUNTIME_CONFIG?.STORAGE_TYPE) ||
@@ -671,99 +673,13 @@ if (typeof window !== 'undefined') {
 
 // ---- 工具函数 ----
 /**
- * 通用的 fetch 函数，处理 401 状态码自动跳转登录
+ * 管理员会话续期由 TokenRefreshManager 处理，访客请求失败时保留当前页面。
  */
 export async function fetchWithAuth(
   url: string,
   options?: RequestInit
 ): Promise<Response> {
-  let res = await fetch(url, options);
-
-  // 如果是 401 且是 token 过期，尝试刷新并重试
-  if (res.status === 401) {
-    const text = await res.clone().text();
-
-    // 只有当响应体包含 "Unauthorized" 或 "Refresh token expired" 或 "Access token expired" 时才处理
-    if (
-      text.includes('Unauthorized') ||
-      text.includes('Refresh token expired') ||
-      text.includes('Access token expired')
-    ) {
-      // 如果在登录页面，跳过刷新逻辑
-      if (
-        typeof window !== 'undefined' &&
-        isLoginPathname(window.location.pathname)
-      ) {
-        console.log('[fetchWithAuth] On login page, skipping refresh logic');
-        return res;
-      }
-
-      // 检查是否是登录相关的接口，如果是则不刷新
-      if (
-        url.includes('/api/login') ||
-        url.includes('/api/register') ||
-        url.includes('/api/auth/oidc') ||
-        url.includes('/api/auth/refresh')
-      ) {
-        throw new Error('用户未授权');
-      }
-
-      // 尝试刷新 token
-      const refreshRes = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        credentials: 'include',
-      });
-
-      if (refreshRes.ok) {
-        // 刷新成功，重试原请求
-        res = await fetch(url, options);
-      }
-    } else {
-      // 不是认证错误的401，直接返回
-      console.log(
-        '[fetchWithAuth] Received 401 but not an auth error, skipping refresh'
-      );
-      return res;
-    }
-
-    // 如果刷新后仍然是 401，或者是其他 401 错误，跳转登录
-    if (res.status === 401) {
-      const text2 = await res.clone().text();
-      // 再次检查响应体
-      if (
-        text2.includes('Unauthorized') ||
-        text2.includes('Refresh token expired') ||
-        text2.includes('Access token expired')
-      ) {
-        // 检查当前页面是否已经是登录页，避免重复跳转
-        if (
-          typeof window !== 'undefined' &&
-          !isLoginPathname(window.location.pathname)
-        ) {
-          // 调用 logout 接口
-          try {
-            await fetch('/api/logout', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-            });
-          } catch (error) {
-            console.error('注销请求失败:', error);
-            // 登出失败时清除前端cookie
-            clearAuthCookie();
-          }
-          const currentUrl = window.location.pathname + window.location.search;
-          const loginUrl = new URL(
-            resolveLoginPath(window.location.pathname),
-            window.location.origin
-          );
-          loginUrl.searchParams.set('redirect', currentUrl);
-          window.location.href = loginUrl.toString();
-        }
-        throw new Error('用户未授权，已跳转到登录页面');
-      }
-    }
-  }
-
+  const res = await fetch(url, options);
   if (!res.ok) {
     throw new Error(`请求 ${url} 失败: ${res.status}`);
   }

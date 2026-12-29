@@ -4,7 +4,6 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
-import { db } from '@/lib/db';
 import {
   createClientForSource,
   resolveFolderSource,
@@ -179,7 +178,6 @@ async function resolveFinalPlayUrl(
 /**
  * GET /api/openlist/proxy/{token}/{filename}?folder=xxx&fileName=xxx
  * 服务器代理播放 OpenList 视频（支持 Range / 断点续播）
- * 权限验证：TVBox Token（路径参数） 或 用户登录（满足其一即可）
  * 仅允许 PathMeta 中开启了代理播放的路径使用，最终播放链接带重定向缓存（默认 1 小时）
  */
 export async function GET(
@@ -189,40 +187,13 @@ export async function GET(
   try {
     const { searchParams } = new URL(request.url);
 
-    // 双重验证：TVBox Token（全局或用户） 或 用户登录
-    const requestToken = params.token;
-    const globalToken = process.env.TVBOX_SUBSCRIBE_TOKEN;
     const authInfo = getAuthInfoFromCookie(request);
-
-    // 验证 TVBox Token（全局token或用户token）
-    let hasValidToken = false;
-    if (requestToken === 'proxy') {
-      // 使用固定的 'proxy' token，跳过token验证，依赖用户登录验证
-      hasValidToken = false;
-    } else if (globalToken && requestToken === globalToken) {
-      // 全局token
-      hasValidToken = true;
-    } else {
-      // 检查是否是用户token
-      const username = await db.getUsernameByTvboxToken(requestToken);
-      if (username) {
-        // 检查用户是否被封禁
-        const userInfo = await db.getUserInfoV2(username);
-        const allowed = await hasFeaturePermission(username, 'private_library');
-        if (userInfo && !userInfo.banned && allowed) {
-          hasValidToken = true;
-        }
-      }
-    }
-
-    // 验证用户登录
     const hasValidAuth = !!(
       authInfo?.username &&
       (await hasFeaturePermission(authInfo.username, 'private_library'))
     );
 
-    // 两者至少满足其一
-    if (!hasValidToken && !hasValidAuth) {
+    if (!hasValidAuth) {
       return NextResponse.json({ error: '未授权' }, { status: 401 });
     }
 

@@ -291,12 +291,6 @@ export interface IStorage {
     session: TelegramBindSessionRecord
   ): Promise<void>;
   markTelegramBindSessionUsed?(code: string): Promise<void>;
-
-  // TVBox订阅token相关
-  getTvboxSubscribeToken?(userName: string): Promise<string | null>;
-  setTvboxSubscribeToken?(userName: string, token: string): Promise<void>;
-  getUsernameByTvboxToken?(token: string): Promise<string | null>;
-
   // 本地设置云同步相关（可选，各存储后端按需实现）
   getUserLocalSettings?(userName: string): Promise<LocalSettingsSyncRecord | null>;
   setUserLocalSettings?(

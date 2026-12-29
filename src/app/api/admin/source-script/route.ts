@@ -2,7 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { db } from '@/lib/db';
 import {
   deleteSourceScript,
@@ -23,7 +23,7 @@ async function assertAdmin(request: NextRequest) {
     throw new Error('不支持本地存储进行管理员配置');
   }
 
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo?.username) {
     return null;
   }

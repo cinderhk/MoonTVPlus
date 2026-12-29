@@ -88,7 +88,6 @@ async function fetchImage(
   return nodeFetch(targetUrl, fetchOptions) as unknown as Promise<Response>;
 }
 
-// OrionTV 兼容接口
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const imageUrl = searchParams.get('url');

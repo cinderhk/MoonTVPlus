@@ -7,7 +7,6 @@ import { getAvailableApiSites, getConfig } from '@/lib/config';
 import { searchFromApi } from '@/lib/downstream';
 import { hasFeaturePermission } from '@/lib/permissions';
 import { yellowWords } from '@/lib/yellow';
-import { getProxyToken } from '@/lib/emby-token';
 import {
   executeSavedSourceScript,
   listEnabledSourceScripts,
@@ -193,7 +192,7 @@ export async function GET(request: NextRequest) {
             const embySources = Array.from(embySourcesMap.values());
 
             // 获取代理 token（用于图片代理）
-            const proxyToken = await getProxyToken(request);
+            const proxyToken = 'proxy';
 
             // 为每个 Emby 源并发搜索，并单独发送结果
             const embySearchPromises = embySources.map(async ({ client, config: embyConfig }) => {
@@ -217,7 +216,7 @@ export async function GET(request: NextRequest) {
                   source_name: sourceName,
                   weight: weightMap.get(sourceValue) ?? 0,
                   title: item.Name,
-                  poster: client.getImageUrl(item.Id, 'Primary', undefined, client.isProxyEnabled() ? proxyToken || undefined : undefined),
+                  poster: client.getImageUrl(item.Id, 'Primary', undefined, client.isProxyEnabled() ? proxyToken ?? undefined : undefined),
                   episodes: [],
                   episodes_titles: [],
                   year: item.ProductionYear?.toString() || '',

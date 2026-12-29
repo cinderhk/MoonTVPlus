@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getStorage } from '@/lib/db';
+import { isGuest } from '@/lib/guest';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +24,9 @@ export async function GET(
       return NextResponse.json({ error: '求片不存在' }, { status: 404 });
     }
 
-    return NextResponse.json({ request: movieRequest });
+    return NextResponse.json({
+      request: isGuest(authInfo.username) ? { ...movieRequest, requestedBy: [] } : movieRequest,
+    });
   } catch (error) {
     console.error('获取求片详情失败:', error);
     return NextResponse.json(

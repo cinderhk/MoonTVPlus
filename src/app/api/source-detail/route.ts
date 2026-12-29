@@ -5,7 +5,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getAvailableApiSites, getCacheTime, getConfig } from '@/lib/config';
 import { getDetailFromApiV2 } from '@/lib/downstream';
-import { getProxyToken } from '@/lib/emby-token';
 import { hasFeaturePermission } from '@/lib/permissions';
 import {
   createBaiduNetdiskSession,
@@ -257,7 +256,7 @@ export async function GET(request: NextRequest) {
       const client = await embyManager.getClient(embyKey);
 
       // 获取代理 token（图片/字幕代理使用；没有 token 时会回退到登录态校验）
-      const proxyToken = await getProxyToken(request);
+      const proxyToken = 'proxy';
 
       // 获取媒体详情
       const item = await client.getItem(id);
@@ -276,7 +275,7 @@ export async function GET(request: NextRequest) {
             item.Id,
             'Primary',
             undefined,
-            proxyToken || undefined
+            proxyToken ?? undefined
           ),
           year: item.ProductionYear?.toString() || '',
           douban_id: 0,
@@ -315,7 +314,7 @@ export async function GET(request: NextRequest) {
             item.Id,
             'Primary',
             undefined,
-            proxyToken || undefined
+            proxyToken ?? undefined
           ),
           year: item.ProductionYear?.toString() || '',
           douban_id: 0,

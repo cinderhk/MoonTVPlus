@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { promisify } from 'util';
 import { gzip } from 'zlib';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { SimpleCrypto } from '@/lib/crypto';
 import { db } from '@/lib/db';
 import { CURRENT_VERSION } from '@/lib/version';
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 验证身份和权限
-    const authInfo = getAuthInfoFromCookie(req);
+    const authInfo = await getAdminSession(req);
     if (!authInfo || !authInfo.username) {
       return NextResponse.json({ error: '未登录' }, { status: 401 });
     }
@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error('数据导出失败:', error);
     // 清除进度信息
-    const authInfo = getAuthInfoFromCookie(req);
+    const authInfo = await getAdminSession(req);
     if (authInfo?.username) {
       clearProgress(authInfo.username, 'export');
     }

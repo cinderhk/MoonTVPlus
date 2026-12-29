@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isGuest } from '@/lib/guest';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { hasFeaturePermission } from '@/lib/permissions';
@@ -8,7 +9,7 @@ export async function getMusicV2Username(request: NextRequest): Promise<string |
   const authInfo = getAuthInfoFromCookie(request);
   if (!authInfo?.username) return null;
 
-  if (authInfo.username !== process.env.USERNAME) {
+  if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
     const userInfo = await db.getUserInfoV2(authInfo.username);
     if (!userInfo || userInfo.banned) {
       return null;

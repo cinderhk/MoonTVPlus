@@ -19,34 +19,14 @@ async function getEmbyClient(embyKey?: string) {
   return await embyManager.getClient(embyKey);
 }
 
-async function validateEmbyProxyAccess(request: NextRequest, requestToken: string) {
-  const globalToken = process.env.TVBOX_SUBSCRIBE_TOKEN;
+async function validateEmbyProxyAccess(request: NextRequest) {
   const authInfo = getAuthInfoFromCookie(request);
-
-  let hasValidToken = false;
-  if (requestToken === 'proxy') {
-    // 固定 proxy token 仅用于同源登录态访问，仍需下面的 cookie 权限校验
-    hasValidToken = false;
-  } else if (globalToken && requestToken === globalToken) {
-    hasValidToken = true;
-  } else {
-    const { db } = await import('@/lib/db');
-    const username = await db.getUsernameByTvboxToken(requestToken);
-    if (username) {
-      const userInfo = await db.getUserInfoV2(username);
-      const allowed = await hasFeaturePermission(username, 'emby');
-      if (userInfo && !userInfo.banned && allowed) {
-        hasValidToken = true;
-      }
-    }
-  }
-
   const hasValidAuth = !!(
     authInfo?.username &&
     (await hasFeaturePermission(authInfo.username, 'emby'))
   );
 
-  return hasValidToken || hasValidAuth;
+  return hasValidAuth;
 }
 
 function getFormatFromFilename(filename: string) {
@@ -71,7 +51,7 @@ export async function GET(
   { params }: { params: { token: string; filename: string } }
 ) {
   try {
-    const allowed = await validateEmbyProxyAccess(request, params.token);
+    const allowed = await validateEmbyProxyAccess(request);
     if (!allowed) {
       return NextResponse.json({ error: '未授权' }, { status: 401 });
     }

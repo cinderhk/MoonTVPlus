@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 
+import { guestViewer } from './guest';
 import { isAccessTokenInvalidated } from './access-token-invalidation';
 
 export type AuthInfo = {
@@ -61,7 +62,7 @@ export function parseAuthInfo(value?: string | null): AuthInfo | null {
 }
 
 // 从cookie获取认证信息 (服务端使用)
-export function getAuthInfoFromCookie(request: NextRequest): AuthInfo | null {
+export function getSessionFromRequest(request: NextRequest): AuthInfo | null {
   const authHeader = request.headers.get('authorization');
   if (authHeader) {
     const headerValue = getAuthTokenFromHeader(authHeader);
@@ -79,6 +80,11 @@ export function getAuthInfoFromCookie(request: NextRequest): AuthInfo | null {
 
   const authInfo = parseAuthInfo(authCookie.value);
   return isAccessTokenInvalidated(authInfo) ? null : authInfo;
+}
+
+// Only content routes have a visitor fallback. Management uses getAdminSession.
+export function getAuthInfoFromCookie(request: NextRequest): AuthInfo | null {
+  return getSessionFromRequest(request) ?? guestViewer(request);
 }
 
 // 从cookie获取认证信息 (客户端使用)

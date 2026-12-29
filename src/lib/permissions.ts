@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
+import { isGuest } from '@/lib/guest';
 import { db } from '@/lib/db';
 import {
   ALL_FEATURE_PERMISSION_KEYS,
@@ -25,11 +26,16 @@ function createFullFeatureAccessMap(): FeatureAccessMap {
   }, {} as FeatureAccessMap);
 }
 
+function guestAccess(): FeatureAccessMap {
+  return { ...createFullFeatureAccessMap(), magnet_save_private_library: false, netdisk_transfer: false };
+}
+
 function isPrivilegedRole(role?: string) {
   return role === 'owner' || role === 'admin';
 }
 
 async function getUserFeatureAccessMap(username: string): Promise<FeatureAccessMap> {
+  if (isGuest(username)) return guestAccess();
   const storageType = process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage';
   if (storageType === 'localstorage') {
     return createFullFeatureAccessMap();
@@ -68,7 +74,7 @@ async function getUserFeatureAccessMap(username: string): Promise<FeatureAccessM
 }
 
 export async function getUserFeatureAccess(username?: string | null): Promise<FeatureAccessMap> {
-  if (!username) return createEmptyFeatureAccessMap();
+  if (!username) return guestAccess();
   try {
     return await getUserFeatureAccessMap(username);
   } catch (error) {

@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 
+import { isGuest } from '@/lib/guest';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { requireFeaturePermission } from '@/lib/permissions';
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 检查用户状态
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
         return NextResponse.json({ error: '用户不存在' }, { status: 401 });
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 检查用户状态
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
         return NextResponse.json({ error: '用户不存在' }, { status: 401 });
@@ -107,7 +108,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // 检查用户状态
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
         return NextResponse.json({ error: '用户不存在' }, { status: 401 });
@@ -167,7 +168,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     // 检查用户状态
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
         return NextResponse.json({ error: '用户不存在' }, { status: 401 });

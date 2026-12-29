@@ -152,7 +152,7 @@ export function EmailSettingsPanel({
             </button>
           </div>
 
-          {/* 三区域切换式导航 — 与电视访问一致 */}
+          {/* 三区域切换式导航 */}
           <div className='mb-5 grid grid-cols-3 rounded-2xl bg-gray-100 p-1 dark:bg-white/10'>
             {tabs.map((item) => {
               const Icon = item.icon;

@@ -68,9 +68,6 @@ const runtimeEnvKeys = [
   'NEXT_PUBLIC_THEME',
   'NEXT_PUBLIC_THEME_COLOR',
   'NEXT_PUBLIC_APP_URL',
-  'ENABLE_TVBOX_SUBSCRIBE',
-  'TVBOX_SUBSCRIBE_PATH',
-  'TVBOX_SUBSCRIBE_TOKEN',
   'WATCH_ROOM_ENABLED',
   'WATCH_ROOM_WS_URL',
   'WATCH_ROOM_SERVER_URL',
@@ -180,7 +177,7 @@ function extractSkipPathsFromMatcherSource(matcherSource) {
       if (!token) {
         continue;
       }
-      // Keep trailing slash semantics (api/cron/, tvbox/) for prefix matching.
+      // Keep trailing slash semantics (api/cron/) for prefix matching.
       const normalized = token.startsWith('/') ? token : `/${token}`;
       skipPaths.add(normalized);
     }

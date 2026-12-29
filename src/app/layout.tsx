@@ -85,7 +85,6 @@ export default async function RootLayout({
   let enableComments = false;
   let danmakuAutoLoadDefault = true;
   let recommendationDataSource = 'Mixed';
-  let tmdbApiKey = '';
   let tmdbImageBaseUrl = 'https://image.tmdb.org';
   let bangumiDataSource =
     (process.env.NEXT_PUBLIC_BANGUMI_DATA_SOURCE as any) || 'direct';
@@ -110,22 +109,14 @@ export default async function RootLayout({
   let embyEnabled = false;
   let xiaoyaEnabled = false;
   let loginBackgroundImage = '';
-  let registerBackgroundImage = '';
   let homeBackgroundImage = '';
   let progressThumbType = 'default';
   let progressThumbPresetId = '';
   let progressThumbCustomUrl = '';
   let loadingStyle = 'talisman';
   let rateBadgeStyle = 'flag';
-  let enableRegistration = false;
-  let requireRegistrationInviteCode = false;
   let loginRequireTurnstile = false;
-  let registrationRequireTurnstile = false;
   let turnstileSiteKey = '';
-  let enableOIDCLogin = false;
-  let enableOIDCRegistration = false;
-  let oidcButtonText = '';
-  let telegramLoginEnabled = false;
   let telegramBotUsername = '';
   let aiEnabled = false;
   let aiEnableHomepageEntry = false;
@@ -158,20 +149,16 @@ export default async function RootLayout({
   // 入口开关是本机 cookie，与存储模式无关，所以 localstorage 模式也要注入；
   // getConfig() 有模块级缓存，generateMetadata 里已经调过一次，这里不产生额外读取。
   const specialSourceApis = (await getConfig()).SpecialSourceApis || [];
-  let userFeatureAccess =
-    storageType === 'localstorage'
-      ? await getUserFeatureAccess(process.env.USERNAME || 'localstorage-owner')
-      : await getUserFeatureAccess(null);
+  const cookieStore = await cookies();
+  const authInfo = parseAuthInfo(cookieStore.get('auth')?.value);
+  const isGuest = !authInfo?.username;
+  const userFeatureAccess = await getUserFeatureAccess(authInfo?.username);
   let customCategories = [] as {
     name: string;
     type: 'movie' | 'tv';
     query: string;
   }[];
   if (storageType !== 'localstorage') {
-    const cookieStore = await cookies();
-    const authInfo = parseAuthInfo(cookieStore.get('auth')?.value);
-    userFeatureAccess = await getUserFeatureAccess(authInfo?.username);
-
     const config = await getConfig();
     siteName = config.SiteConfig.SiteName;
     announcement = config.SiteConfig.Announcement;
@@ -195,7 +182,6 @@ export default async function RootLayout({
     danmakuAutoLoadDefault = config.SiteConfig.DanmakuAutoLoadDefault !== false;
     recommendationDataSource =
       config.SiteConfig.RecommendationDataSource || 'Mixed';
-    tmdbApiKey = config.SiteConfig.TMDBApiKey || '';
     tmdbImageBaseUrl =
       config.SiteConfig.TMDBImageBaseUrl || 'https://image.tmdb.org';
     bangumiDataSource = config.SiteConfig.BangumiDataSource || 'direct';
@@ -208,7 +194,6 @@ export default async function RootLayout({
       config.SiteConfig.BangumiApiBaseUrl || 'https://api.bgm.tv';
     bangumiImageBaseUrl = config.SiteConfig.BangumiImageBaseUrl || '';
     loginBackgroundImage = config.ThemeConfig?.loginBackgroundImage || '';
-    registerBackgroundImage = config.ThemeConfig?.registerBackgroundImage || '';
     homeBackgroundImage = config.ThemeConfig?.homeBackgroundImage || '';
     progressThumbType = config.ThemeConfig?.progressThumbType || 'default';
     progressThumbPresetId = config.ThemeConfig?.progressThumbPresetId || '';
@@ -227,22 +212,8 @@ export default async function RootLayout({
       config.ThemeConfig?.rateBadgeStyle === 'medal'
         ? config.ThemeConfig.rateBadgeStyle
         : 'flag';
-    enableRegistration = config.SiteConfig.EnableRegistration || false;
-    requireRegistrationInviteCode =
-      config.SiteConfig.RequireRegistrationInviteCode || false;
     loginRequireTurnstile = config.SiteConfig.LoginRequireTurnstile || false;
-    registrationRequireTurnstile =
-      config.SiteConfig.RegistrationRequireTurnstile || false;
     turnstileSiteKey = config.SiteConfig.TurnstileSiteKey || '';
-    enableOIDCLogin = config.SiteConfig.EnableOIDCLogin || false;
-    enableOIDCRegistration = config.SiteConfig.EnableOIDCRegistration || false;
-    oidcButtonText = config.SiteConfig.OIDCButtonText || '';
-    telegramLoginEnabled = Boolean(
-      config.TelegramConfig?.enabled &&
-      config.TelegramConfig?.loginEnabled &&
-      (config.TelegramConfig?.botToken || process.env.TELEGRAM_BOT_TOKEN) &&
-      (config.TelegramConfig?.botUsername || process.env.TELEGRAM_BOT_USERNAME)
-    );
     telegramBotUsername = config.TelegramConfig?.botUsername || process.env.TELEGRAM_BOT_USERNAME || '';
     // AI配置
     aiEnabled = config.AIConfig?.Enabled || false;
@@ -315,9 +286,10 @@ export default async function RootLayout({
       : runtimeStorageType;
 
   const runtimeConfig = {
+    GUEST_MODE: isGuest,
     STORAGE_TYPE: runtimeStorageType,
-    DISPLAY_STORAGE_TYPE: displayStorageType,
-    LOCAL_SETTINGS_SYNC_MODE: localSettingsSyncMode,
+    DISPLAY_STORAGE_TYPE: isGuest ? 'localstorage' : displayStorageType,
+    LOCAL_SETTINGS_SYNC_MODE: isGuest ? 'off' : localSettingsSyncMode,
     DOUBAN_PROXY_TYPE: doubanProxyType,
     DOUBAN_PROXY: doubanProxy,
     DOUBAN_IMAGE_PROXY_TYPE: doubanImageProxyType,
@@ -335,8 +307,6 @@ export default async function RootLayout({
     BANGUMI_CUSTOM_IMAGE_BASE_URL: bangumiCustomImageBaseUrl,
     BANGUMI_API_BASE_URL: bangumiApiBaseUrl,
     BANGUMI_IMAGE_BASE_URL: bangumiImageBaseUrl,
-    ENABLE_TV_MODE: process.env.ENABLE_TV_MODE !== 'false',
-    ENABLE_TVBOX_SUBSCRIBE: process.env.ENABLE_TVBOX_SUBSCRIBE === 'true',
     ENABLE_OFFLINE_DOWNLOAD:
       process.env.NEXT_PUBLIC_ENABLE_OFFLINE_DOWNLOAD === 'true',
     VOICE_CHAT_STRATEGY:
@@ -349,20 +319,12 @@ export default async function RootLayout({
       (embyEnabled && userFeatureAccess.emby) ||
       (xiaoyaEnabled && userFeatureAccess.xiaoya),
     LOGIN_BACKGROUND_IMAGE: loginBackgroundImage,
-    REGISTER_BACKGROUND_IMAGE: registerBackgroundImage,
     HOME_BACKGROUND_IMAGE: homeBackgroundImage,
     PROGRESS_THUMB_TYPE: progressThumbType,
     PROGRESS_THUMB_PRESET_ID: progressThumbPresetId,
     PROGRESS_THUMB_CUSTOM_URL: progressThumbCustomUrl,
-    ENABLE_REGISTRATION: enableRegistration,
-    REQUIRE_REGISTRATION_INVITE_CODE: requireRegistrationInviteCode,
     LOGIN_REQUIRE_TURNSTILE: loginRequireTurnstile,
-    REGISTRATION_REQUIRE_TURNSTILE: registrationRequireTurnstile,
     TURNSTILE_SITE_KEY: turnstileSiteKey,
-    ENABLE_OIDC_LOGIN: enableOIDCLogin,
-    ENABLE_OIDC_REGISTRATION: enableOIDCRegistration,
-    OIDC_BUTTON_TEXT: oidcButtonText,
-    ENABLE_TELEGRAM_LOGIN: telegramLoginEnabled,
     TELEGRAM_BOT_USERNAME: telegramBotUsername,
     AI_ENABLED: aiEnabled && userFeatureAccess.ai_ask,
     AI_ENABLE_HOMEPAGE_ENTRY: aiEnableHomepageEntry,
@@ -467,12 +429,11 @@ export default async function RootLayout({
         >
           <TopProgressBar />
           <RouteScrollReset />
-          <TokenRefreshManager />
+          {!isGuest && <TokenRefreshManager />}
           <SiteProvider
             siteName={siteName}
             announcement={announcement}
             announcementDisplayMode={announcementDisplayMode}
-            tmdbApiKey={tmdbApiKey}
           >
             <WatchRoomProvider>
               <DownloadProvider>

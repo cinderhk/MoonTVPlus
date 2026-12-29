@@ -7,7 +7,6 @@ import { listEnabledSourceScripts } from '@/lib/source-script';
 
 export const runtime = 'nodejs';
 
-// OrionTV 兼容接口
 export async function GET(request: NextRequest) {
   console.log('request', request.url);
   try {
@@ -18,7 +17,7 @@ export async function GET(request: NextRequest) {
       script: true,
     }));
 
-    return NextResponse.json([...apiSites, ...scriptSites]);
+    return NextResponse.json([...apiSites.map(({ key, name }) => ({ key, name })), ...scriptSites]);
   } catch (error) {
     return NextResponse.json({ error: '获取资源失败' }, { status: 500 });
   }

@@ -54,7 +54,7 @@ import {
   Tablet,
   Trash2,
   Tv,
-  UserPlus,
+  ShieldCheck,
   Users,
   Video,
   Wifi,
@@ -8699,7 +8699,6 @@ const VideoSourceConfig = ({
                     配置说明
                   </div>
                   <p className='mt-1 text-sm text-rose-700 dark:text-rose-400'>
-                    TVBox 客户端、OrionTV、WebTV 的订阅不会包含特殊源。
                   </p>
                 </div>
 
@@ -10596,9 +10595,6 @@ const ThemeConfigComponent = ({
   const [loginBackgroundImages, setLoginBackgroundImages] = useState<string[]>([
     '',
   ]);
-  const [registerBackgroundImages, setRegisterBackgroundImages] = useState<
-    string[]
-  >(['']);
   const [homeBackgroundImages, setHomeBackgroundImages] = useState<string[]>([
     '',
   ]);
@@ -10627,16 +10623,6 @@ const ThemeConfigComponent = ({
         setLoginBackgroundImages(urls.length > 0 ? urls : ['']);
       } else {
         setLoginBackgroundImages(['']);
-      }
-
-      if (config.ThemeConfig.registerBackgroundImage) {
-        const urls = config.ThemeConfig.registerBackgroundImage
-          .split('\n')
-          .map((url) => url.trim())
-          .filter((url) => url !== '');
-        setRegisterBackgroundImages(urls.length > 0 ? urls : ['']);
-      } else {
-        setRegisterBackgroundImages(['']);
       }
 
       if (config.ThemeConfig.homeBackgroundImage) {
@@ -10671,23 +10657,6 @@ const ThemeConfigComponent = ({
           }
         }
 
-        // 验证注册背景图URL格式
-        const validRegisterUrls = registerBackgroundImages
-          .map((url) => url.trim())
-          .filter((url) => url !== '');
-
-        for (const url of validRegisterUrls) {
-          if (!url.startsWith('http://') && !url.startsWith('https://')) {
-            showAlert({
-              type: 'error',
-              title: '格式错误',
-              message: `注册界面背景图URL格式错误：${url}\n每个URL必须以http://或https://开头`,
-              showConfirm: true,
-            });
-            return;
-          }
-        }
-
         const validHomeUrls = homeBackgroundImages
           .map((url) => url.trim())
           .filter((url) => url !== '');
@@ -10712,7 +10681,7 @@ const ThemeConfigComponent = ({
           body: JSON.stringify({
             ...themeSettings,
             loginBackgroundImage: validLoginUrls.join('\n'),
-            registerBackgroundImage: validRegisterUrls.join('\n'),
+            registerBackgroundImage: config?.ThemeConfig?.registerBackgroundImage || '',
             homeBackgroundImage: validHomeUrls.join('\n'),
           }),
         });
@@ -11041,78 +11010,6 @@ const ThemeConfigComponent = ({
             </div>
           </div>
 
-          {/* 注册界面背景图 */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              注册界面背景图
-            </label>
-            <div className='space-y-2'>
-              {registerBackgroundImages.map((url, index) => (
-                <div key={index} className='flex gap-2'>
-                  <input
-                    type='text'
-                    value={url}
-                    onChange={(e) => {
-                      const newImages = [...registerBackgroundImages];
-                      newImages[index] = e.target.value;
-                      setRegisterBackgroundImages(newImages);
-                    }}
-                    placeholder='请输入注册界面背景图URL (http:// 或 https://)'
-                    className='flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm'
-                  />
-                  {registerBackgroundImages.length > 1 && (
-                    <button
-                      type='button'
-                      onClick={() => {
-                        setRegisterBackgroundImages(
-                          registerBackgroundImages.filter((_, i) => i !== index)
-                        );
-                      }}
-                      className='px-3 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors'
-                      title='删除'
-                    >
-                      <svg
-                        className='w-5 h-5'
-                        fill='none'
-                        stroke='currentColor'
-                        viewBox='0 0 24 24'
-                      >
-                        <path
-                          strokeLinecap='round'
-                          strokeLinejoin='round'
-                          strokeWidth={2}
-                          d='M6 18L18 6M6 6l12 12'
-                        />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button
-                type='button'
-                onClick={() =>
-                  setRegisterBackgroundImages([...registerBackgroundImages, ''])
-                }
-                className='flex items-center gap-2 px-4 py-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors'
-              >
-                <svg
-                  className='w-5 h-5'
-                  fill='none'
-                  stroke='currentColor'
-                  viewBox='0 0 24 24'
-                >
-                  <path
-                    strokeLinecap='round'
-                    strokeLinejoin='round'
-                    strokeWidth={2}
-                    d='M12 4v16m8-8H4'
-                  />
-                </svg>
-                <span>添加URL</span>
-              </button>
-            </div>
-          </div>
-
           {/* 首页背景图 */}
           <div>
             <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
@@ -11186,7 +11083,7 @@ const ThemeConfigComponent = ({
           </div>
         </div>
         <p className='mt-4 text-sm text-gray-600 dark:text-gray-400'>
-          配置登录、注册和首页的背景图链接，留空则使用默认样式。支持配置多张图片，将随机展示其中一张
+          配置管理员登录和首页的背景图链接，留空则使用默认样式。支持配置多张图片，将随机展示其中一张
         </p>
       </div>
 
@@ -13496,8 +13393,8 @@ const SiteConfigComponent = ({
   );
 };
 
-// 注册配置组件
-const RegistrationConfigComponent = ({
+// 管理员登录组件
+const AdminLoginConfigComponent = ({
   config,
   refreshConfig,
 }: {
@@ -13506,119 +13403,35 @@ const RegistrationConfigComponent = ({
 }) => {
   const { alertModal, showAlert, hideAlert } = useAlertModal();
   const { isLoading, withLoading } = useLoadingState();
-  const [showEnableRegistrationModal, setShowEnableRegistrationModal] =
-    useState(false);
-  const [registrationSettings, setRegistrationSettings] = useState<{
-    EnableRegistration: boolean;
-    RequireRegistrationInviteCode: boolean;
-    RegistrationInviteCode: string;
-    RegistrationRequireTurnstile: boolean;
-    LoginRequireTurnstile: boolean;
-    TurnstileSiteKey: string;
-    TurnstileSecretKey: string;
-    DefaultUserTags: string[];
-    EnableOIDCLogin: boolean;
-    EnableOIDCRegistration: boolean;
-    OIDCIssuer: string;
-    OIDCAuthorizationEndpoint: string;
-    OIDCTokenEndpoint: string;
-    OIDCUserInfoEndpoint: string;
-    OIDCClientId: string;
-    OIDCClientSecret: string;
-    OIDCButtonText: string;
-    OIDCMinTrustLevel: number;
-  }>({
-    EnableRegistration: false,
-    RequireRegistrationInviteCode: false,
-    RegistrationInviteCode: '',
-    RegistrationRequireTurnstile: false,
+  const [loginSettings, setLoginSettings] = useState({
     LoginRequireTurnstile: false,
     TurnstileSiteKey: '',
     TurnstileSecretKey: '',
-    DefaultUserTags: [],
-    EnableOIDCLogin: false,
-    EnableOIDCRegistration: false,
-    OIDCIssuer: '',
-    OIDCAuthorizationEndpoint: '',
-    OIDCTokenEndpoint: '',
-    OIDCUserInfoEndpoint: '',
-    OIDCClientId: '',
-    OIDCClientSecret: '',
-    OIDCButtonText: '',
-    OIDCMinTrustLevel: 0,
   });
 
   useEffect(() => {
-    if (config?.SiteConfig) {
-      setRegistrationSettings({
-        EnableRegistration: config.SiteConfig.EnableRegistration || false,
-        RequireRegistrationInviteCode:
-          config.SiteConfig.RequireRegistrationInviteCode || false,
-        RegistrationInviteCode: config.SiteConfig.RegistrationInviteCode || '',
-        RegistrationRequireTurnstile:
-          config.SiteConfig.RegistrationRequireTurnstile || false,
-        LoginRequireTurnstile: config.SiteConfig.LoginRequireTurnstile || false,
-        TurnstileSiteKey: config.SiteConfig.TurnstileSiteKey || '',
-        TurnstileSecretKey: config.SiteConfig.TurnstileSecretKey || '',
-        DefaultUserTags: config.SiteConfig.DefaultUserTags || [],
-        EnableOIDCLogin: config.SiteConfig.EnableOIDCLogin || false,
-        EnableOIDCRegistration:
-          config.SiteConfig.EnableOIDCRegistration || false,
-        OIDCIssuer: config.SiteConfig.OIDCIssuer || '',
-        OIDCAuthorizationEndpoint:
-          config.SiteConfig.OIDCAuthorizationEndpoint || '',
-        OIDCTokenEndpoint: config.SiteConfig.OIDCTokenEndpoint || '',
-        OIDCUserInfoEndpoint: config.SiteConfig.OIDCUserInfoEndpoint || '',
-        OIDCClientId: config.SiteConfig.OIDCClientId || '',
-        OIDCClientSecret: config.SiteConfig.OIDCClientSecret || '',
-        OIDCButtonText: config.SiteConfig.OIDCButtonText || '',
-        OIDCMinTrustLevel: config.SiteConfig.OIDCMinTrustLevel ?? 0,
-      });
-    }
+    if (!config) return;
+    setLoginSettings({
+      LoginRequireTurnstile: config.SiteConfig.LoginRequireTurnstile ?? false,
+      TurnstileSiteKey: config.SiteConfig.TurnstileSiteKey ?? '',
+      TurnstileSecretKey: config.SiteConfig.TurnstileSecretKey ?? '',
+    });
   }, [config]);
 
-  // 处理注册开关变化
-  const handleRegistrationToggle = (checked: boolean) => {
-    if (checked) {
-      setShowEnableRegistrationModal(true);
-    } else {
-      setRegistrationSettings((prev) => ({
-        ...prev,
-        EnableRegistration: false,
-      }));
-    }
-  };
-
-  // 确认开启注册
-  const handleConfirmEnableRegistration = () => {
-    setRegistrationSettings((prev) => ({
-      ...prev,
-      EnableRegistration: true,
-    }));
-    setShowEnableRegistrationModal(false);
-  };
-
-  // 保存注册配置
+  // 保存管理员登录
   const handleSave = async () => {
-    await withLoading('saveRegistrationConfig', async () => {
+    await withLoading('saveAdminLoginConfig', async () => {
       try {
         if (!config) {
           throw new Error('配置未加载');
         }
 
-        if (
-          registrationSettings.RequireRegistrationInviteCode &&
-          !registrationSettings.RegistrationInviteCode.trim()
-        ) {
-          throw new Error('已开启注册邀请码时，邀请码不能为空');
-        }
-
-        // 合并站点配置和注册配置
         const updatedSiteConfig = {
           ...config.SiteConfig,
-          ...registrationSettings,
-          RegistrationInviteCode:
-            registrationSettings.RegistrationInviteCode.trim(),
+          ...loginSettings,
+          EnableRegistration: false,
+          EnableOIDCLogin: false,
+          EnableOIDCRegistration: false,
         };
 
         const resp = await fetch('/api/admin/site', {
@@ -13651,665 +13464,108 @@ const RegistrationConfigComponent = ({
 
   return (
     <div className='space-y-6'>
-      {/* 注册相关配置 */}
-      <div className='space-y-4'>
-        <h3 className='text-sm font-semibold text-gray-900 dark:text-gray-100'>
-          注册配置
-        </h3>
-
-        <details
-          open
-          className='pt-4 border-t border-gray-200 dark:border-gray-700'
-        >
-          <summary className='text-sm font-semibold text-gray-900 dark:text-gray-100 cursor-pointer'>
-            基础注册设置
-          </summary>
-          <div className='mt-4 space-y-4'>
-            <div>
-              <div className='flex items-center justify-between'>
-                <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                  开启注册
-                </label>
-                <button
-                  type='button'
-                  onClick={() =>
-                    handleRegistrationToggle(
-                      !registrationSettings.EnableRegistration
-                    )
-                  }
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                    registrationSettings.EnableRegistration
-                      ? buttonStyles.toggleOn
-                      : buttonStyles.toggleOff
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full ${
-                      buttonStyles.toggleThumb
-                    } transition-transform ${
-                      registrationSettings.EnableRegistration
-                        ? buttonStyles.toggleThumbOn
-                        : buttonStyles.toggleThumbOff
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                开启后登录页面将显示注册按钮，允许用户自行注册账号。
-              </p>
-            </div>
-
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                默认用户组
-              </label>
-              <select
-                value={
-                  registrationSettings.DefaultUserTags &&
-                  registrationSettings.DefaultUserTags.length > 0
-                    ? registrationSettings.DefaultUserTags[0]
-                    : ''
-                }
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    DefaultUserTags: value ? [value] : [],
-                  }));
-                }}
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-              >
-                <option value=''>无用户组（无限制）</option>
-                {config?.UserConfig?.Tags &&
-                  config.UserConfig.Tags.map((tag) => (
-                    <option key={tag.name} value={tag.name}>
-                      {tag.name}
-                      {tag.enabledApis && tag.enabledApis.length > 0
-                        ? ` (${tag.enabledApis.length} 个源)`
-                        : ''}
-                    </option>
-                  ))}
-              </select>
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                新注册的用户将自动分配到选中的用户组，选择"无用户组"为无限制
-              </p>
-            </div>
-          </div>
-        </details>
-
-        <details className='pt-4 border-t border-gray-200 dark:border-gray-700'>
-          <summary className='text-sm font-semibold text-gray-900 dark:text-gray-100 cursor-pointer'>
-            安全设置
-          </summary>
-          <div className='mt-4 space-y-4'>
-            <div>
-              <div className='flex items-center justify-between'>
-                <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                  要求注册邀请码
-                </label>
-                <button
-                  type='button'
-                  onClick={() =>
-                    setRegistrationSettings((prev) => ({
-                      ...prev,
-                      RequireRegistrationInviteCode:
-                        !prev.RequireRegistrationInviteCode,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                    registrationSettings.RequireRegistrationInviteCode
-                      ? buttonStyles.toggleOn
-                      : buttonStyles.toggleOff
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full ${
-                      buttonStyles.toggleThumb
-                    } transition-transform ${
-                      registrationSettings.RequireRegistrationInviteCode
-                        ? buttonStyles.toggleThumbOn
-                        : buttonStyles.toggleThumbOff
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                开启后，普通注册必须填写管理员设置的统一邀请码。
-              </p>
-            </div>
-
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                通用注册邀请码
-              </label>
-              <input
-                type='text'
-                placeholder='请输入通用注册邀请码'
-                value={registrationSettings.RegistrationInviteCode || ''}
-                onChange={(e) =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    RegistrationInviteCode: e.target.value,
-                  }))
-                }
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-              />
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                仅普通注册生效；开启邀请码注册时不能为空。
-              </p>
-            </div>
-
-            <div>
-              <div className='flex items-center justify-between'>
-                <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                  注册启用Cloudflare Turnstile
-                </label>
-                <button
-                  type='button'
-                  disabled={
-                    !registrationSettings.TurnstileSiteKey ||
-                    !registrationSettings.TurnstileSecretKey
-                  }
-                  onClick={() =>
-                    setRegistrationSettings((prev) => ({
-                      ...prev,
-                      RegistrationRequireTurnstile:
-                        !prev.RegistrationRequireTurnstile,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                    !registrationSettings.TurnstileSiteKey ||
-                    !registrationSettings.TurnstileSecretKey
-                      ? 'opacity-50 cursor-not-allowed bg-gray-300 dark:bg-gray-600'
-                      : registrationSettings.RegistrationRequireTurnstile
-                      ? buttonStyles.toggleOn
-                      : buttonStyles.toggleOff
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full ${
-                      buttonStyles.toggleThumb
-                    } transition-transform ${
-                      registrationSettings.RegistrationRequireTurnstile
-                        ? buttonStyles.toggleThumbOn
-                        : buttonStyles.toggleThumbOff
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                开启后注册时需要通过Cloudflare Turnstile人机验证。
-                {(!registrationSettings.TurnstileSiteKey ||
-                  !registrationSettings.TurnstileSecretKey) && (
-                  <span className='text-orange-500 dark:text-orange-400'>
-                    {' '}
-                    需要先配置Site Key和Secret Key才能启用。
-                  </span>
-                )}
-              </p>
-            </div>
-
-            <div>
-              <div className='flex items-center justify-between'>
-                <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                  登录启用Cloudflare Turnstile
-                </label>
-                <button
-                  type='button'
-                  disabled={
-                    !registrationSettings.TurnstileSiteKey ||
-                    !registrationSettings.TurnstileSecretKey
-                  }
-                  onClick={() =>
-                    setRegistrationSettings((prev) => ({
-                      ...prev,
-                      LoginRequireTurnstile: !prev.LoginRequireTurnstile,
-                    }))
-                  }
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                    !registrationSettings.TurnstileSiteKey ||
-                    !registrationSettings.TurnstileSecretKey
-                      ? 'opacity-50 cursor-not-allowed bg-gray-300 dark:bg-gray-600'
-                      : registrationSettings.LoginRequireTurnstile
-                      ? buttonStyles.toggleOn
-                      : buttonStyles.toggleOff
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full ${
-                      buttonStyles.toggleThumb
-                    } transition-transform ${
-                      registrationSettings.LoginRequireTurnstile
-                        ? buttonStyles.toggleThumbOn
-                        : buttonStyles.toggleThumbOff
-                    }`}
-                  />
-                </button>
-              </div>
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                开启后登录时需要通过Cloudflare Turnstile人机验证。
-                {(!registrationSettings.TurnstileSiteKey ||
-                  !registrationSettings.TurnstileSecretKey) && (
-                  <span className='text-orange-500 dark:text-orange-400'>
-                    {' '}
-                    需要先配置Site Key和Secret Key才能启用。
-                  </span>
-                )}
-              </p>
-            </div>
-
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                Cloudflare Turnstile Site Key
-              </label>
-              <input
-                type='text'
-                placeholder='请输入Cloudflare Turnstile Site Key'
-                value={registrationSettings.TurnstileSiteKey || ''}
-                onChange={(e) =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    TurnstileSiteKey: e.target.value,
-                  }))
-                }
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-              />
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                在Cloudflare Dashboard中获取的Site Key（公钥）
-              </p>
-            </div>
-
-            <div>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                Cloudflare Turnstile Secret Key
-              </label>
-              <input
-                type='password'
-                placeholder='请输入Cloudflare Turnstile Secret Key'
-                value={registrationSettings.TurnstileSecretKey || ''}
-                onChange={(e) =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    TurnstileSecretKey: e.target.value,
-                  }))
-                }
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-              />
-              <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-                在Cloudflare Dashboard中获取的Secret Key（私钥），用于服务端验证
-              </p>
-            </div>
-          </div>
-        </details>
+      <div>
+        <div className='flex items-center justify-between'>
+          <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
+            登录启用Cloudflare Turnstile
+          </label>
+          <button
+            type='button'
+            disabled={
+              !loginSettings.TurnstileSiteKey ||
+              !loginSettings.TurnstileSecretKey
+            }
+            onClick={() =>
+              setLoginSettings((prev) => ({
+                ...prev,
+                LoginRequireTurnstile: !prev.LoginRequireTurnstile,
+              }))
+            }
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
+              !loginSettings.TurnstileSiteKey ||
+              !loginSettings.TurnstileSecretKey
+                ? 'opacity-50 cursor-not-allowed bg-gray-300 dark:bg-gray-600'
+                : loginSettings.LoginRequireTurnstile
+                ? buttonStyles.toggleOn
+                : buttonStyles.toggleOff
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full ${
+                buttonStyles.toggleThumb
+              } transition-transform ${
+                loginSettings.LoginRequireTurnstile
+                  ? buttonStyles.toggleThumbOn
+                  : buttonStyles.toggleThumbOff
+              }`}
+            />
+          </button>
+        </div>
+        <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
+          开启后登录时需要通过Cloudflare Turnstile人机验证。
+          {(!loginSettings.TurnstileSiteKey ||
+            !loginSettings.TurnstileSecretKey) && (
+            <span className='text-orange-500 dark:text-orange-400'>
+              {' '}
+              需要先配置Site Key和Secret Key才能启用。
+            </span>
+          )}
+        </p>
       </div>
 
-      {/* OIDC配置 */}
-      <details className='pt-4 border-t border-gray-200 dark:border-gray-700'>
-        <summary className='text-sm font-semibold text-gray-900 dark:text-gray-100 cursor-pointer'>
-          OIDC配置
-        </summary>
-        <div className='mt-4 space-y-4'>
-          {/* 启用OIDC登录 */}
-          <div>
-            <div className='flex items-center justify-between'>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                启用OIDC登录
-              </label>
-              <button
-                type='button'
-                onClick={() =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    EnableOIDCLogin: !prev.EnableOIDCLogin,
-                  }))
-                }
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                  registrationSettings.EnableOIDCLogin
-                    ? buttonStyles.toggleOn
-                    : buttonStyles.toggleOff
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full ${
-                    buttonStyles.toggleThumb
-                  } transition-transform ${
-                    registrationSettings.EnableOIDCLogin
-                      ? buttonStyles.toggleThumbOn
-                      : buttonStyles.toggleThumbOff
-                  }`}
-                />
-              </button>
-            </div>
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              开启后登录页面将显示OIDC登录按钮
-            </p>
-          </div>
+      <div>
+        <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
+          Cloudflare Turnstile Site Key
+        </label>
+        <input
+          type='text'
+          placeholder='请输入Cloudflare Turnstile Site Key'
+          value={loginSettings.TurnstileSiteKey || ''}
+          onChange={(e) =>
+            setLoginSettings((prev) => ({
+              ...prev,
+              TurnstileSiteKey: e.target.value,
+            }))
+          }
+          className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
+        />
+        <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
+          在Cloudflare Dashboard中获取的Site Key（公钥）
+        </p>
+      </div>
 
-          {/* 启用OIDC注册 */}
-          <div>
-            <div className='flex items-center justify-between'>
-              <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-                启用OIDC注册
-              </label>
-              <button
-                type='button'
-                onClick={() =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    EnableOIDCRegistration: !prev.EnableOIDCRegistration,
-                  }))
-                }
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                  registrationSettings.EnableOIDCRegistration
-                    ? buttonStyles.toggleOn
-                    : buttonStyles.toggleOff
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full ${
-                    buttonStyles.toggleThumb
-                  } transition-transform ${
-                    registrationSettings.EnableOIDCRegistration
-                      ? buttonStyles.toggleThumbOn
-                      : buttonStyles.toggleThumbOff
-                  }`}
-                />
-              </button>
-            </div>
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              开启后允许通过OIDC方式注册新用户（需要先启用OIDC登录）
-            </p>
-          </div>
-
-          {/* OIDC Issuer */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              OIDC Issuer URL（可选）
-            </label>
-            <div className='flex flex-col sm:flex-row gap-2'>
-              <input
-                type='text'
-                placeholder='https://your-oidc-provider.com/realms/your-realm'
-                value={registrationSettings.OIDCIssuer || ''}
-                onChange={(e) =>
-                  setRegistrationSettings((prev) => ({
-                    ...prev,
-                    OIDCIssuer: e.target.value,
-                  }))
-                }
-                className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-              />
-              <button
-                type='button'
-                onClick={async () => {
-                  if (!registrationSettings.OIDCIssuer) {
-                    showError('请先输入Issuer URL', showAlert);
-                    return;
-                  }
-
-                  await withLoading('oidcDiscover', async () => {
-                    try {
-                      const res = await fetch('/api/admin/oidc-discover', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          issuerUrl: registrationSettings.OIDCIssuer,
-                        }),
-                      });
-
-                      if (!res.ok) {
-                        const data = await res.json().catch(() => ({}));
-                        throw new Error(data.error || '获取配置失败');
-                      }
-
-                      const data = await res.json();
-                      setRegistrationSettings((prev) => ({
-                        ...prev,
-                        OIDCAuthorizationEndpoint:
-                          data.authorization_endpoint || '',
-                        OIDCTokenEndpoint: data.token_endpoint || '',
-                        OIDCUserInfoEndpoint: data.userinfo_endpoint || '',
-                      }));
-                      showSuccess('自动发现成功', showAlert);
-                    } catch (error) {
-                      const errorMessage =
-                        error instanceof Error
-                          ? error.message
-                          : '自动发现失败，请手动配置端点';
-                      showError(errorMessage, showAlert);
-                      throw error;
-                    }
-                  });
-                }}
-                disabled={isLoading('oidcDiscover')}
-                className={`px-4 py-2 ${
-                  isLoading('oidcDiscover')
-                    ? buttonStyles.disabled
-                    : buttonStyles.primary
-                } rounded-lg whitespace-nowrap sm:w-auto w-full`}
-              >
-                {isLoading('oidcDiscover') ? '发现中...' : '自动发现'}
-              </button>
-            </div>
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              OIDC提供商的Issuer URL，填写后可点击"自动发现"按钮自动获取端点配置
-            </p>
-          </div>
-
-          {/* Authorization Endpoint */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              Authorization Endpoint（授权端点）
-            </label>
-            <input
-              type='text'
-              placeholder='https://your-oidc-provider.com/realms/your-realm/protocol/openid-connect/auth'
-              value={registrationSettings.OIDCAuthorizationEndpoint || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCAuthorizationEndpoint: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              用户授权的端点URL
-            </p>
-          </div>
-
-          {/* Token Endpoint */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              Token Endpoint（Token端点）
-            </label>
-            <input
-              type='text'
-              placeholder='https://your-oidc-provider.com/realms/your-realm/protocol/openid-connect/token'
-              value={registrationSettings.OIDCTokenEndpoint || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCTokenEndpoint: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              交换授权码获取token的端点URL
-            </p>
-          </div>
-
-          {/* UserInfo Endpoint */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              UserInfo Endpoint（用户信息端点）
-            </label>
-            <input
-              type='text'
-              placeholder='https://your-oidc-provider.com/realms/your-realm/protocol/openid-connect/userinfo'
-              value={registrationSettings.OIDCUserInfoEndpoint || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCUserInfoEndpoint: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              获取用户信息的端点URL
-            </p>
-          </div>
-
-          {/* OIDC Client ID */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              OIDC Client ID
-            </label>
-            <input
-              type='text'
-              placeholder='请输入Client ID'
-              value={registrationSettings.OIDCClientId || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCClientId: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              在OIDC提供商处注册应用后获得的Client ID
-            </p>
-          </div>
-
-          {/* OIDC Client Secret */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              OIDC Client Secret
-            </label>
-            <input
-              type='password'
-              placeholder='请输入Client Secret'
-              value={registrationSettings.OIDCClientSecret || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCClientSecret: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              在OIDC提供商处注册应用后获得的Client Secret
-            </p>
-          </div>
-
-          {/* OIDC Redirect URI - 只读显示 */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              OIDC Redirect URI（回调地址）
-            </label>
-            <div className='relative'>
-              <input
-                type='text'
-                readOnly
-                value={
-                  typeof window !== 'undefined'
-                    ? `${
-                        (window as any).RUNTIME_CONFIG?.SITE_BASE ||
-                        window.location.origin
-                      }/api/auth/oidc/callback`
-                    : ''
-                }
-                className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-900 text-gray-700 dark:text-gray-300 cursor-default'
-              />
-              <button
-                type='button'
-                onClick={() => {
-                  const uri = `${
-                    (window as any).RUNTIME_CONFIG?.SITE_BASE ||
-                    window.location.origin
-                  }/api/auth/oidc/callback`;
-                  navigator.clipboard.writeText(uri);
-                  showSuccess('已复制到剪贴板', showAlert);
-                }}
-                className='absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors'
-              >
-                复制
-              </button>
-            </div>
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              这是系统自动生成的回调地址，基于环境变量SITE_BASE。请在OIDC提供商（如Keycloak、Auth0等）的应用配置中添加此地址作为允许的重定向URI
-            </p>
-          </div>
-
-          {/* OIDC登录按钮文字 */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              OIDC登录按钮文字
-            </label>
-            <input
-              type='text'
-              placeholder='使用OIDC登录'
-              value={registrationSettings.OIDCButtonText || ''}
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCButtonText: e.target.value,
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              自定义OIDC登录按钮显示的文字,如"使用企业账号登录"、"使用SSO登录"等。留空则显示默认文字"使用OIDC登录"
-            </p>
-          </div>
-
-          {/* OIDC最低信任等级 */}
-          <div>
-            <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
-              最低信任等级
-            </label>
-            <input
-              type='number'
-              min='0'
-              max='4'
-              placeholder='0'
-              value={
-                registrationSettings.OIDCMinTrustLevel === 0
-                  ? ''
-                  : registrationSettings.OIDCMinTrustLevel
-              }
-              onChange={(e) =>
-                setRegistrationSettings((prev) => ({
-                  ...prev,
-                  OIDCMinTrustLevel:
-                    e.target.value === '' ? 0 : parseInt(e.target.value),
-                }))
-              }
-              className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
-            />
-            <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
-              仅LinuxDo网站有效。设置为0时不判断，1-4表示最低信任等级要求
-            </p>
-          </div>
-        </div>
-      </details>
-
+      <div>
+        <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
+          Cloudflare Turnstile Secret Key
+        </label>
+        <input
+          type='password'
+          placeholder='请输入Cloudflare Turnstile Secret Key'
+          value={loginSettings.TurnstileSecretKey || ''}
+          onChange={(e) =>
+            setLoginSettings((prev) => ({
+              ...prev,
+              TurnstileSecretKey: e.target.value,
+            }))
+          }
+          className='w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent'
+        />
+        <p className='mt-1 text-xs text-gray-500 dark:text-gray-400'>
+          在Cloudflare Dashboard中获取的Secret Key（私钥），用于服务端验证
+        </p>
+      </div>
       {/* 操作按钮 */}
       <div className='flex justify-end'>
         <button
           onClick={handleSave}
-          disabled={isLoading('saveRegistrationConfig')}
+          disabled={isLoading('saveAdminLoginConfig')}
           className={`px-4 py-2 ${
-            isLoading('saveRegistrationConfig')
+            isLoading('saveAdminLoginConfig')
               ? buttonStyles.disabled
               : buttonStyles.success
           } rounded-lg transition-colors`}
         >
-          {isLoading('saveRegistrationConfig') ? '保存中…' : '保存'}
+          {isLoading('saveAdminLoginConfig') ? '保存中…' : '保存'}
         </button>
       </div>
 
@@ -14323,77 +13579,6 @@ const RegistrationConfigComponent = ({
         timer={alertModal.timer}
         showConfirm={alertModal.showConfirm}
       />
-
-      {/* 开启注册确认弹窗 */}
-      {showEnableRegistrationModal &&
-        createPortal(
-          <div
-            className='fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-            onClick={() => setShowEnableRegistrationModal(false)}
-          >
-            <div
-              className='bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full'
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className='p-6'>
-                <div className='flex items-center justify-between mb-6'>
-                  <h3 className='text-xl font-semibold text-gray-900 dark:text-gray-100'>
-                    开启注册功能
-                  </h3>
-                  <button
-                    onClick={() => setShowEnableRegistrationModal(false)}
-                    className='text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors'
-                  >
-                    <svg
-                      className='w-6 h-6'
-                      fill='none'
-                      stroke='currentColor'
-                      viewBox='0 0 24 24'
-                    >
-                      <path
-                        strokeLinecap='round'
-                        strokeLinejoin='round'
-                        strokeWidth={2}
-                        d='M6 18L18 6M6 6l12 12'
-                      />
-                    </svg>
-                  </button>
-                </div>
-
-                <div className='mb-6'>
-                  <div className='bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4'>
-                    <div className='flex items-center space-x-2 mb-2'>
-                      <AlertTriangle className='w-5 h-5 text-yellow-600 dark:text-yellow-400' />
-                      <span className='text-sm font-medium text-yellow-800 dark:text-yellow-300'>
-                        安全提示
-                      </span>
-                    </div>
-                    <p className='text-sm text-yellow-700 dark:text-yellow-400'>
-                      为了您的安全和避免潜在的法律风险,如果您的网站部署在公网不建议开启。
-                    </p>
-                  </div>
-                </div>
-
-                {/* 操作按钮 */}
-                <div className='flex justify-end space-x-3'>
-                  <button
-                    onClick={() => setShowEnableRegistrationModal(false)}
-                    className={`px-6 py-2.5 text-sm font-medium ${buttonStyles.secondary}`}
-                  >
-                    取消
-                  </button>
-                  <button
-                    onClick={handleConfirmEnableRegistration}
-                    className={`px-6 py-2.5 text-sm font-medium ${buttonStyles.primary}`}
-                  >
-                    我已知晓，确认开启
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
     </div>
   );
 };
@@ -16022,9 +15207,7 @@ const TelegramConfigComponent = ({
   const [webhookSecret, setWebhookSecret] = useState('');
   const [apiProxy, setApiProxy] = useState('');
   const [apiBaseUrl, setApiBaseUrl] = useState('');
-  const [loginEnabled, setLoginEnabled] = useState(true);
   const [bindingEnabled, setBindingEnabled] = useState(true);
-  const [registrationEnabled, setRegistrationEnabled] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [defaultNotifications, setDefaultNotifications] = useState(true);
   const [testChatId, setTestChatId] = useState('');
@@ -16038,9 +15221,7 @@ const TelegramConfigComponent = ({
       setWebhookSecret(telegram.webhookSecret || '');
       setApiProxy(telegram.apiProxy || '');
       setApiBaseUrl(telegram.apiBaseUrl || '');
-      setLoginEnabled(telegram.loginEnabled !== false);
       setBindingEnabled(telegram.bindingEnabled !== false);
-      setRegistrationEnabled(telegram.registrationEnabled === true);
       setNotificationsEnabled(telegram.notificationsEnabled !== false);
       setDefaultNotifications(telegram.defaultNotifications !== false);
     }
@@ -16053,9 +15234,9 @@ const TelegramConfigComponent = ({
     webhookSecret,
     apiProxy,
     apiBaseUrl,
-    loginEnabled,
+    loginEnabled: false,
     bindingEnabled,
-    registrationEnabled,
+    registrationEnabled: false,
     notificationsEnabled,
     defaultNotifications,
   });
@@ -16151,8 +15332,7 @@ const TelegramConfigComponent = ({
           关于 Telegram Bot
         </h3>
         <div className='text-sm text-sky-800 dark:text-sky-200 space-y-1'>
-          <p>• 支持用户绑定 Telegram、快捷确认登录和站内通知推送</p>
-          <p>• 开启 Telegram 注册后，用户可在 Bot 中发送 /register 用户名 密码 注册账号</p>
+          <p>• 支持用户绑定 Telegram和站内通知推送</p>
           <p>• Webhook 地址需在 Telegram Bot API 中手动设置</p>
           <p>• Bot Token 和 Webhook Secret 仅服务端保存，不会暴露给前端</p>
         </div>
@@ -16162,7 +15342,7 @@ const TelegramConfigComponent = ({
         <div className='flex items-center justify-between py-3 border-b border-gray-200 dark:border-gray-700'>
           <div>
             <h3 className='text-sm font-medium text-gray-900 dark:text-white'>启用 Telegram Bot</h3>
-            <p className='text-xs text-gray-500 dark:text-gray-400 mt-1'>开启后显示绑定与 Telegram 登录入口</p>
+            <p className='text-xs text-gray-500 dark:text-gray-400 mt-1'>开启后显示Telegram 绑定入口</p>
           </div>
           <button
             onClick={() => setEnabled(!enabled)}
@@ -16208,8 +15388,6 @@ const TelegramConfigComponent = ({
         <div className='grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700'>
           {[
             ['允许绑定', bindingEnabled, setBindingEnabled],
-            ['允许 Telegram 注册', registrationEnabled, setRegistrationEnabled],
-            ['允许 Telegram 登录', loginEnabled, setLoginEnabled],
             ['启用 Telegram 通知', notificationsEnabled, setNotificationsEnabled],
             ['新绑定默认开启通知', defaultNotifications, setDefaultNotifications],
           ].map(([label, value, setter]) => (
@@ -19421,7 +18599,7 @@ function AdminPageClient() {
     liveSource: false,
     webLive: false,
     siteConfig: false,
-    registrationConfig: false,
+    adminLoginConfig: false,
     categoryConfig: false,
     configFile: false,
     dataMigration: false,
@@ -19746,11 +18924,11 @@ function AdminPageClient() {
       ),
     },
     {
-      key: 'registrationConfig',
-      title: '注册配置',
-      icon: <UserPlus size={20} className={navIconClass} />,
+      key: 'adminLoginConfig',
+      title: '管理员登录',
+      icon: <ShieldCheck size={20} className={navIconClass} />,
       render: () => (
-        <RegistrationConfigComponent
+        <AdminLoginConfigComponent
           config={config}
           refreshConfig={fetchConfig}
         />
@@ -20179,19 +19357,19 @@ function AdminPageClient() {
             <SiteConfigComponent config={config} refreshConfig={fetchConfig} />
           </CollapsibleTab>
 
-          {/* 注册配置标签 */}
+          {/* 管理员登录标签 */}
           <CollapsibleTab
-            title='注册配置'
+            title='管理员登录'
             icon={
-              <UserPlus
+              <ShieldCheck
                 size={20}
                 className='text-gray-600 dark:text-gray-400'
               />
             }
-            isExpanded={expandedTabs.registrationConfig}
-            onToggle={() => toggleTab('registrationConfig')}
+            isExpanded={expandedTabs.adminLoginConfig}
+            onToggle={() => toggleTab('adminLoginConfig')}
           >
-            <RegistrationConfigComponent
+            <AdminLoginConfigComponent
               config={config}
               refreshConfig={fetchConfig}
             />

@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
       sources: apiSites.map((site) => ({
         key: site.key,
         name: site.name,
-        api: site.api,
+        api: '',
       })),
     });
   } catch (error) {

@@ -3,7 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import type { AdminConfig } from '@/lib/admin.types';
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { getConfig, setCachedConfig } from '@/lib/config';
 import { db } from '@/lib/db';
 import {
@@ -32,7 +32,7 @@ import { normalizeApiBaseUrl } from '@/lib/url';
 export const runtime = 'nodejs';
 
 async function assertAdmin(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo?.username) return null;
   if (authInfo.username === process.env.USERNAME) return authInfo.username;
 

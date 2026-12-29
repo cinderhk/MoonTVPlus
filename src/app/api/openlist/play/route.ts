@@ -194,7 +194,7 @@ async function detectOpenListMediaType(
  * GET /api/openlist/play?folder=xxx&fileName=xxx&format=json
  * 获取单个视频文件的播放链接（优先使用视频预览流，失败时降级到直连）
  * format=json: 返回 JSON 格式（用于 play 页面）
- * 默认: 返回重定向（用于 tvbox 等）
+ * 默认: 返回重定向
  */
 export async function GET(request: NextRequest) {
   try {
@@ -361,7 +361,7 @@ export async function GET(request: NextRequest) {
         });
       }
 
-      // 默认返回重定向（用于 tvbox）
+      // 默认返回重定向
       return NextResponse.redirect(qualities[0].url);
     } catch (error) {
       // 视频预览流失败，降级到直连方法

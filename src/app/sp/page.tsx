@@ -45,10 +45,6 @@ export default async function SpecialPage() {
             <SpecialSourceToggle initialEnabled={enabled} />
           </div>
 
-          <p className='mt-4 text-xs leading-5 text-gray-500 dark:text-slate-500'>
-            此开关对 TVBox、OrionTV、WebTV 渠道无效，这些渠道始终无法使用特殊源。
-          </p>
-
           <div className='mt-8 flex flex-col gap-3 sm:flex-row'>
             {enabled ? (
               <Link

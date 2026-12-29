@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isGuest } from '@/lib/guest';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { requireFeaturePermission } from '@/lib/permissions';
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     }
 
     // 检查用户状态
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       // 非站长，检查用户存在或被封禁
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       // 非站长，检查用户存在或被封禁
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {
@@ -194,7 +195,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (authInfo.username !== process.env.USERNAME) {
+    if (!isGuest(authInfo.username) && authInfo.username !== process.env.USERNAME) {
       // 非站长，检查用户存在或被封禁
       const userInfoV2 = await db.getUserInfoV2(authInfo.username);
       if (!userInfoV2) {

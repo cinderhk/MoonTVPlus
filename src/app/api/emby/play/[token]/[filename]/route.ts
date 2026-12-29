@@ -27,7 +27,6 @@ async function getEmbyClient(embyKey?: string) {
  * 代理 Emby 视频播放链接，URL 中包含文件扩展名（如 video.mp4）
  * 实际返回的内容根据 Emby 服务器的 Content-Type 决定
  *
- * 权限验证：TVBox Token（路径参数） 或 用户登录（满足其一即可）
  */
 export async function GET(
   request: NextRequest,
@@ -36,41 +35,13 @@ export async function GET(
   try {
     const { searchParams } = new URL(request.url);
 
-    // 双重验证：TVBox Token（全局或用户） 或 用户登录
-    const requestToken = params.token;
-    const globalToken = process.env.TVBOX_SUBSCRIBE_TOKEN;
     const authInfo = getAuthInfoFromCookie(request);
-
-    // 验证 TVBox Token（全局token或用户token）
-    let hasValidToken = false;
-    if (requestToken === 'proxy') {
-      // 使用固定的 'proxy' token，跳过token验证，依赖用户登录验证
-      hasValidToken = false;
-    } else if (globalToken && requestToken === globalToken) {
-      // 全局token
-      hasValidToken = true;
-    } else {
-      // 检查是否是用户token
-      const { db } = await import('@/lib/db');
-      const username = await db.getUsernameByTvboxToken(requestToken);
-      if (username) {
-        // 检查用户是否被封禁
-        const userInfo = await db.getUserInfoV2(username);
-        const allowed = await hasFeaturePermission(username, 'emby');
-        if (userInfo && !userInfo.banned && allowed) {
-          hasValidToken = true;
-        }
-      }
-    }
-
-    // 验证用户登录
     const hasValidAuth = !!(
       authInfo?.username &&
       (await hasFeaturePermission(authInfo.username, 'emby'))
     );
 
-    // 两者至少满足其一
-    if (!hasValidToken && !hasValidAuth) {
+    if (!hasValidAuth) {
       return NextResponse.json({ error: '未授权' }, { status: 401 });
     }
 

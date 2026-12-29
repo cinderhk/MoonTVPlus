@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getAuthInfoFromCookie } from '@/lib/auth';
+import { getAdminSession } from '@/lib/admin-auth';
 import { BookSource, BookSourceCapabilities } from '@/lib/book.types';
 import { db } from '@/lib/db';
 import { legadoClient } from '@/lib/legado.client';
@@ -26,7 +26,7 @@ interface TestSourceInput {
 }
 
 async function ensureAdmin(request: NextRequest) {
-  const authInfo = getAuthInfoFromCookie(request);
+  const authInfo = await getAdminSession(request);
   if (!authInfo?.username) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
