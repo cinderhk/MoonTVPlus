@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { getAdminSession } from '@/lib/admin-auth';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getStorage } from '@/lib/db';
-import { isGuest } from '@/lib/guest';
 
 export const runtime = 'nodejs';
 
@@ -25,7 +25,7 @@ export async function GET(
     }
 
     return NextResponse.json({
-      request: isGuest(authInfo.username) ? { ...movieRequest, requestedBy: [] } : movieRequest,
+      request: (await getAdminSession(request)) ? movieRequest : { ...movieRequest, requestedBy: [] },
     });
   } catch (error) {
     console.error('获取求片详情失败:', error);
@@ -41,26 +41,11 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const authInfo = getAuthInfoFromCookie(request);
-  if (!authInfo || !authInfo.username) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   try {
-    const storage = getStorage();
-
-    // 检查权限：只有管理员和站长可以操作
-    if (storage.getUserInfoV2) {
-      const userInfo = await storage.getUserInfoV2(authInfo.username);
-      if (userInfo?.role !== 'admin' && userInfo?.role !== 'owner') {
-        return NextResponse.json({ error: '无权限操作' }, { status: 403 });
-      }
-    } else {
-      // 如果不支持 getUserInfoV2，只允许站长操作
-      if (authInfo.username !== process.env.USERNAME) {
-        return NextResponse.json({ error: '无权限操作' }, { status: 403 });
-      }
+    if (!(await getAdminSession(request))) {
+      return NextResponse.json({ error: '无权限操作' }, { status: 403 });
     }
+    const storage = getStorage();
 
     const body = await request.json();
     const { status, fulfilledSource, fulfilledId } = body;
@@ -119,26 +104,11 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const authInfo = getAuthInfoFromCookie(request);
-  if (!authInfo || !authInfo.username) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   try {
-    const storage = getStorage();
-
-    // 检查权限：只有管理员和站长可以删除
-    if (storage.getUserInfoV2) {
-      const userInfo = await storage.getUserInfoV2(authInfo.username);
-      if (userInfo?.role !== 'admin' && userInfo?.role !== 'owner') {
-        return NextResponse.json({ error: '无权限操作' }, { status: 403 });
-      }
-    } else {
-      // 如果不支持 getUserInfoV2，只允许站长操作
-      if (authInfo.username !== process.env.USERNAME) {
-        return NextResponse.json({ error: '无权限操作' }, { status: 403 });
-      }
+    if (!(await getAdminSession(request))) {
+      return NextResponse.json({ error: '无权限操作' }, { status: 403 });
     }
+    const storage = getStorage();
 
     const movieRequest = await storage.getMovieRequest(params.id);
     if (!movieRequest) {

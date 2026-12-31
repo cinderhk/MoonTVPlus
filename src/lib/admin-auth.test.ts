@@ -20,7 +20,19 @@ jest.mock('next/server', () => {
   return jest.requireActual('next/server');
 });
 
-jest.mock('./db', () => ({ db: { getUserInfoV2: jest.fn() } }));
+jest.mock('./db', () => ({
+  db: { getUserInfoV2: jest.fn(), verifyUserV2: jest.fn() },
+}));
+jest.mock('./config', () => ({
+  getConfig: async () => ({ SiteConfig: {} }),
+}));
+jest.mock('./refresh-token', () => ({
+  ...jest.requireActual('./token-config'),
+  generateTokenId: () => 'device',
+  generateRefreshToken: () => 'refresh',
+  storeRefreshToken: jest.fn(),
+  verifyRefreshToken: jest.fn().mockResolvedValue(true),
+}));
 
 const secret = 'test-admin-password';
 const originalEnv = process.env;
@@ -112,10 +124,57 @@ test('only management prompts for sign-in, guest mutations stay blocked', async 
   }
 });
 
-test('invalid, ordinary or expired sessions cannot modify configuration', async () => {
+test('ordinary accounts can sign in, renew, and access only personal data', async () => {
+  const { POST: login } = await import('@/app/api/login/route');
+  const { POST: refresh } = await import('@/app/api/auth/refresh/route');
+  user.mockResolvedValueOnce({ role: 'user', banned: false });
+  (db.verifyUserV2 as jest.Mock).mockResolvedValueOnce(true);
+  const req = request('/api/login', undefined, 'POST');
+  jest.spyOn(req, 'json').mockResolvedValue({
+    username: 'viewer', password: 'correct', role: 'admin',
+  });
+  const response = await login(req);
+  expect(response.status).toBe(200);
+  const { auth } = await response.json();
+  expect(auth).toMatchObject({ username: 'viewer', role: 'user' });
+
+  for (const path of ['/api/favorites', '/api/playrecords', '/api/auth/devices']) {
+    expect((await middleware(request(path))).status).toBe(401);
+    const personal = request(path, auth);
+    expect((await middleware(personal)).status).toBe(200);
+    expect(getAuthInfoFromCookie(personal)?.username).toBe('viewer');
+  }
+  const expired = session('user', 'viewer', Date.now() - TOKEN_CONFIG.ACCESS_TOKEN_AGE);
+  expect((await middleware(request('/api/favorites', expired))).status).toBe(401);
+  const renewal = request('/api/auth/refresh', expired, 'POST');
+  expect((await middleware(renewal)).status).toBe(200);
+  user.mockResolvedValueOnce({ role: 'user', banned: false });
+  const renewed = await refresh(renewal);
+  expect(renewed.status).toBe(200);
+  expect((await renewed.json()).auth.role).toBe('user');
+  user.mockResolvedValueOnce({ role: 'user', banned: true });
+  expect((await refresh(renewal)).status).toBe(403);
+});
+
+test('a signed viewer cannot open management or change shared resources', async () => {
+  const auth = session('user', 'viewer');
+  expect((await middleware(request('/admin', auth))).headers.get('location')).toBe(
+    'http://localhost/'
+  );
+  for (const path of [
+    '/api/admin/site', '/api/admin/user', '/api/admin/config',
+    '/api/openlist/delete', '/api/movie-requests/1',
+  ]) {
+    const req = request(path, auth, 'POST');
+    expect(await getAdminSession(req)).toBeNull();
+    expect((await middleware(req)).status).toBe(403);
+  }
+});
+
+test('invalid or expired sessions cannot modify configuration', async () => {
   for (const auth of [
-    session('user', 'viewer'),
     { ...session('user', 'viewer'), role: 'admin' },
+    session('user', 'owner'),
     session('owner', 'viewer'),
     session('owner', 'owner', Date.now() - TOKEN_CONFIG.ACCESS_TOKEN_AGE),
   ]) {
@@ -142,7 +201,9 @@ test('admin handlers recheck current role and bans even with a signed cookie', a
 });
 
 test('a stale login is discarded on public pages without redirecting', async () => {
-  const req = request('/play', session('user', 'previous-user'));
+  const req = request('/play', session(
+    'user', 'previous-user', Date.now() - TOKEN_CONFIG.REFRESH_TOKEN_AGE
+  ));
   const response = await middleware(req);
   expect(response.status).toBe(200);
   expect(req.cookies.has('auth')).toBe(false);

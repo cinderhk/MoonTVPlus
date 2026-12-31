@@ -324,7 +324,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '用户被封禁' }, { status: 401 });
     }
 
-    if (!pass || userRole !== 'admin') {
+    // Only the environment credentials above can establish a site owner.
+    if (!pass || (userRole !== 'user' && userRole !== 'admin')) {
       recordLoginFailure(clientIp);
       return NextResponse.json(
         { error: '用户名或密码错误' },

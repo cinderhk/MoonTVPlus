@@ -3,8 +3,8 @@ import type { NextRequest } from 'next/server';
 import { getSessionFromRequest } from './auth';
 import { TOKEN_CONFIG } from './token-config';
 
-// Shared by the Edge middleware and the server-side management handlers.
-export async function verifyAdminSession(
+// Verify the signed account first. Management access is a separate decision.
+export async function verifySession(
   request: NextRequest,
   allowExpiredAccess = false
 ) {
@@ -13,11 +13,11 @@ export async function verifyAdminSession(
   if (!secret || !session?.username || typeof session.username !== 'string')
     return null;
   const { username, role, timestamp, signature } = session;
-  if (role !== 'owner' && role !== 'admin') return null;
+  if (role !== 'owner' && role !== 'admin' && role !== 'user') return null;
   const local =
     (process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage') === 'localstorage';
   const owner = process.env.USERNAME || (local ? 'default' : undefined);
-  if (role === 'owner' && username !== owner) return null;
+  if ((role === 'owner') !== (username === owner)) return null;
   if (
     typeof timestamp !== 'number' ||
     !Number.isFinite(timestamp) ||
@@ -32,9 +32,12 @@ export async function verifyAdminSession(
     if (role !== 'owner') return null;
   } else {
     if (
+      typeof session.tokenId !== 'string' ||
       !session.tokenId ||
+      typeof session.refreshToken !== 'string' ||
       !session.refreshToken ||
       typeof session.refreshExpires !== 'number' ||
+      !Number.isFinite(session.refreshExpires) ||
       Date.now() >= session.refreshExpires ||
       (!allowExpiredAccess && age >= TOKEN_CONFIG.ACCESS_TOKEN_AGE)
     )
@@ -43,6 +46,10 @@ export async function verifyAdminSession(
   return (await verifySignature(username, role, timestamp, signature, secret))
     ? session
     : null;
+}
+
+export function hasAdminRole(role: unknown) {
+  return role === 'owner' || role === 'admin';
 }
 
 // 验证签名

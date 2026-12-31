@@ -16,6 +16,7 @@ import {
   Gauge,
   Globe,
   Home,
+  LogIn,
   LogOut,
   MessageSquare,
   Monitor,
@@ -2700,6 +2701,18 @@ export const UserMenu: React.FC = () => {
 
         {/* 菜单项 */}
         <div className='py-1'>
+          {!authInfo && storageType !== 'localstorage' && (
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                router.push('/login');
+              }}
+              className='w-full px-3 py-2 text-left flex items-center gap-2.5 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors text-sm'
+            >
+              <LogIn className='w-4 h-4' />
+              <span className='font-medium'>登录账号</span>
+            </button>
+          )}
           {/* 通知按钮 */}
           {authInfo && (
             <button

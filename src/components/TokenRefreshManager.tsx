@@ -5,11 +5,12 @@ import { useEffect } from 'react';
 import { clearAuthCookie, getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { TOKEN_CONFIG } from '@/lib/token-config';
 
-// Only administrator sessions have refresh tokens. A public page must never
-// redirect to sign-in because a content request or an old session returned 401.
+// Signed-in viewers and administrators renew their own sessions.
+// Visitors can keep browsing without a login redirect.
 export function TokenRefreshManager() {
   useEffect(() => {
-    if (!getAuthInfoFromBrowserCookie()?.refreshToken) return;
+    const initial = getAuthInfoFromBrowserCookie();
+    if (!initial?.refreshToken) return;
     const originalFetch = window.fetch;
     let refreshing: Promise<boolean> | undefined;
     const renew = () => {
@@ -32,6 +33,13 @@ export function TokenRefreshManager() {
       return refreshing;
     };
 
+    const needsRenewal = (timestamp?: number) =>
+      timestamp !== undefined &&
+      Date.now() - timestamp >=
+        TOKEN_CONFIG.ACCESS_TOKEN_AGE - TOKEN_CONFIG.RENEWAL_THRESHOLD;
+
+    if (needsRenewal(initial.timestamp)) void renew();
+
     window.fetch = async (input, init) => {
       const url = new URL(
         input instanceof Request ? input.url : String(input),
@@ -47,12 +55,7 @@ export function TokenRefreshManager() {
         return originalFetch(input, init);
       }
       const session = getAuthInfoFromBrowserCookie();
-      if (
-        session?.timestamp &&
-        session.refreshToken &&
-        Date.now() - session.timestamp >=
-          TOKEN_CONFIG.ACCESS_TOKEN_AGE - TOKEN_CONFIG.RENEWAL_THRESHOLD
-      ) {
+      if (session?.refreshToken && needsRenewal(session.timestamp)) {
         await renew();
       }
       return originalFetch(input, init);

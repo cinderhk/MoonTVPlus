@@ -1,27 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { verifyAdminSession } from '@/lib/admin-session';
-import { GUEST_COOKIE, guestId, requiresAdmin } from '@/lib/guest';
+import { hasAdminRole, verifySession } from '@/lib/admin-session';
+import { GUEST_COOKIE, guestId, requiresAccount, requiresAdmin } from '@/lib/guest';
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const adminPage = path === '/admin' || path.startsWith('/admin/');
   const adminOnly = requiresAdmin(path, request.method);
-  const session = await verifyAdminSession(
+  const isPage = !path.startsWith('/api/') && !path.includes('.');
+  // Pages can renew a signed session. Data requests need a current access token.
+  const session = await verifySession(
     request,
-    path === '/api/auth/refresh' || adminPage
+    path === '/api/auth/refresh' || isPage
   );
-  if (session) return NextResponse.next();
-
   if (adminPage) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    if (!session) return NextResponse.redirect(new URL('/login', request.url));
+    if (!hasAdminRole(session.role)) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
   }
-  if (adminOnly) {
+  if (session) {
+    if (adminOnly && !hasAdminRole(session.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    return NextResponse.next();
+  }
+  if (adminOnly || requiresAccount(path)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   // A stale session should never lock a viewer out or reach a handler as an administrator.
-  const isPage = !path.startsWith('/api/') && !path.includes('.');
   const hasAuth = request.cookies.has('auth');
   const needsGuestId =
     !guestId(request) &&

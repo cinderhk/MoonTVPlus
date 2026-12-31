@@ -16,10 +16,15 @@ export function isGuest(username: string) {
   );
 }
 
-// Account management, server-side jobs and mutations of shared libraries are never guest operations.
+// Personal data belongs to the signed-in account. Guests keep it locally.
+export function requiresAccount(path: string) {
+  return /^\/api\/(auth\/(devices|refresh)|change-password|user\/email-settings|notifications|local-settings-sync|telegram\/bind|favorites|playrecords|searchhistory|skipconfigs|danmaku-filter)(\/|$)/.test(path);
+}
+
+// Shared library changes, server jobs and management are privileged operations.
 export function requiresAdmin(path: string, method: string) {
   return (
-    /^\/api\/(admin|auth\/(devices|refresh)|change-password|user\/email-settings|notifications|local-settings-sync|offline-download|watch-room-auth|telegram\/bind|acg\/download|netdisk\/quark\/transfer|openlist\/(correct|delete|refresh|refresh-video|scan-progress))(\/|$)/.test(
+    /^\/api\/(admin|offline-download|watch-room-auth|acg\/download|netdisk\/quark\/transfer|openlist\/(correct|delete|refresh|refresh-video|scan-progress))(\/|$)/.test(
       path
     ) ||
     (path.startsWith('/api/movie-requests/') && method !== 'GET')
@@ -30,6 +35,7 @@ export function requiresAdmin(path: string, method: string) {
 export function guestViewer(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (
+    requiresAccount(path) ||
     requiresAdmin(path, request.method) ||
     !/^\/api\/(acg|advanced-recommendation|ai|ai-comments|books|cast|detail|emby|live|manga|movie-requests|music|netdisk|openlist|pansou|search|source-detail|source-script|source-search|tmdb|tvbox-bridge|web-live|xiaoya)(\/|$)/.test(
       path

@@ -11083,7 +11083,7 @@ const ThemeConfigComponent = ({
           </div>
         </div>
         <p className='mt-4 text-sm text-gray-600 dark:text-gray-400'>
-          配置管理员登录和首页的背景图链接，留空则使用默认样式。支持配置多张图片，将随机展示其中一张
+          配置登录页和首页的背景图链接，留空则使用默认样式。支持配置多张图片，将随机展示其中一张
         </p>
       </div>
 
@@ -13393,7 +13393,7 @@ const SiteConfigComponent = ({
   );
 };
 
-// 管理员登录组件
+// 账号登录设置
 const AdminLoginConfigComponent = ({
   config,
   refreshConfig,
@@ -13418,7 +13418,7 @@ const AdminLoginConfigComponent = ({
     });
   }, [config]);
 
-  // 保存管理员登录
+  // 保存登录设置
   const handleSave = async () => {
     await withLoading('saveAdminLoginConfig', async () => {
       try {
@@ -18925,7 +18925,7 @@ function AdminPageClient() {
     },
     {
       key: 'adminLoginConfig',
-      title: '管理员登录',
+      title: '登录设置',
       icon: <ShieldCheck size={20} className={navIconClass} />,
       render: () => (
         <AdminLoginConfigComponent
@@ -19357,9 +19357,9 @@ function AdminPageClient() {
             <SiteConfigComponent config={config} refreshConfig={fetchConfig} />
           </CollapsibleTab>
 
-          {/* 管理员登录标签 */}
+          {/* 登录设置标签 */}
           <CollapsibleTab
-            title='管理员登录'
+            title='登录设置'
             icon={
               <ShieldCheck
                 size={20}

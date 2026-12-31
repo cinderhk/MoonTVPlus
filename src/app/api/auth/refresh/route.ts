@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 import { NextRequest, NextResponse } from 'next/server';
 
-import { verifyAdminSession } from '@/lib/admin-session';
+import { verifySession } from '@/lib/admin-session';
 import { parseAuthInfo } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { refreshAccessToken } from '@/lib/middleware-auth';
@@ -33,7 +33,7 @@ function buildRefreshResponse(authToken?: string | null) {
 }
 
 export async function POST(request: NextRequest) {
-  const authInfo = await verifyAdminSession(request, true);
+  const authInfo = await verifySession(request, true);
 
   if (!authInfo) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

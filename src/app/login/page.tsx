@@ -174,7 +174,10 @@ function LoginPageClient() {
       });
 
       if (res.ok) {
-        window.location.replace('/admin');
+        const { auth } = await res.json();
+        const canManage = auth?.role === 'owner' || auth?.role === 'admin';
+        // Reload the layout so local guest storage switches to this account.
+        window.location.replace(canManage && shouldAskUsername ? '/admin' : '/');
       } else {
         // 登录失败，重置Turnstile
         if (siteConfig?.LoginRequireTurnstile && turnstileWidgetId !== null && (window as any).turnstile) {
@@ -183,7 +186,7 @@ function LoginPageClient() {
         }
 
         if (res.status === 401) {
-          setError('密码错误');
+          setError(shouldAskUsername ? '用户名或密码错误' : '密码错误');
         } else {
           const data = await res.json().catch(() => ({}));
           setError(data.error ?? '服务器错误');
@@ -216,8 +219,13 @@ function LoginPageClient() {
       </div>
       <div className='relative z-10 w-full max-w-md rounded-3xl bg-gradient-to-b from-white/90 via-white/70 to-white/40 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/40 shadow-2xl p-10 dark:border dark:border-zinc-800'>
         <h1 className='text-green-600 tracking-tight text-center text-3xl font-extrabold mb-8 bg-clip-text drop-shadow-sm'>
-          {siteName} 管理员登录
+          {siteName} 登录
         </h1>
+        {shouldAskUsername && (
+          <p className='mb-6 text-center text-sm text-gray-500 dark:text-gray-400'>
+            登录后可同步收藏和观看记录。游客也可以直接观看。
+          </p>
+        )}
         <form onSubmit={handleSubmit} className='space-y-8'>
           {shouldAskUsername && (
             <div>
@@ -290,12 +298,12 @@ function LoginPageClient() {
             }
             className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
           >
-            {loading ? '登录中...' : '管理员登录'}
+            {loading ? '登录中...' : '登录'}
           </button>
 
         </form>
 
-        <a href='/' className='mt-5 block text-center text-sm text-green-600'>返回首页</a>
+        <a href='/' className='mt-5 block text-center text-sm text-green-600'>暂不登录，返回首页</a>
       </div>
       {/* 版本信息显示 */}
       <VersionDisplay />

@@ -1,9 +1,9 @@
 import { nanoid } from 'nanoid';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { getAdminSession } from '@/lib/admin-auth';
 import { getAuthInfoFromCookie } from '@/lib/auth';
 import { getStorage } from '@/lib/db';
-import { isGuest } from '@/lib/guest';
 import { MovieRequest } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status') as 'pending' | 'fulfilled' | null;
-    const detail = !isGuest(authInfo.username) && searchParams.get('detail') !== 'false';
+    const detail = searchParams.get('detail') !== 'false' && !!(await getAdminSession(request));
     const myRequests = searchParams.get('my') === 'true';
 
     const storage = getStorage();
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         message: '已加入求片',
-        request: isGuest(authInfo.username) ? { ...existing, requestedBy: [] } : existing,
+        request: { ...existing, requestedBy: [] },
       });
     }
 
@@ -205,7 +205,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       message: '求片成功',
-      request: isGuest(authInfo.username) ? { ...newRequest, requestedBy: [] } : newRequest,
+      request: { ...newRequest, requestedBy: [] },
     });
   } catch (error) {
     console.error('创建求片失败:', error);
